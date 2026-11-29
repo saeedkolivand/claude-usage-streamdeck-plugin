@@ -3769,6 +3769,7 @@ function deferredDisposable(dispose) {
 }
 
 // node_modules/@elgato/utils/dist/event-emitter.js
+var DEFAULT_OPTIONS = Object.freeze({});
 var EventEmitter = class {
   /**
    * Underlying collection of events and their listeners.
@@ -3777,43 +3778,42 @@ var EventEmitter = class {
   /**
    * Adds the event {@link listener} for the event named {@link eventName}.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
+   * @param options Event listener options.
    * @returns This instance with the {@link listener} added.
    */
-  addListener(eventName, listener) {
-    return this.add(eventName, listener, (listeners) => listeners.push({ listener }));
+  addListener(eventName, listener, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener, options, false);
+    return this;
   }
   /**
    * Adds the event {@link listener} for the event named {@link eventName}, and returns a disposable capable of removing the event listener.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
+   * @param options Event listener options.
    * @returns A disposable that removes the listener when disposed.
    */
-  disposableOn(eventName, listener) {
-    this.add(eventName, listener, (listeners) => listeners.push({ listener }));
-    return deferredDisposable(() => this.removeListener(eventName, listener));
+  disposableOn(eventName, listener, options = DEFAULT_OPTIONS) {
+    const newListener = this.#add(eventName, listener, options, false);
+    return deferredDisposable(() => {
+      if (newListener) {
+        this.#remove(eventName, newListener);
+      }
+    });
   }
   /**
    * Emits the {@link eventName}, invoking all event listeners with the specified {@link args}.
+   *
+   * Only events defined by the event map can be emitted; `newListener` and `removeListener` are emitted internally.
    * @param eventName Name of the event.
    * @param args Arguments supplied to each event listener.
    * @returns `true` when there was a listener associated with the event; otherwise `false`.
    */
   emit(eventName, ...args) {
-    const listeners = this.events.get(eventName);
-    if (listeners === void 0) {
-      return false;
+    if (eventName === "newListener" || eventName === "removeListener") {
+      throw new Error(`Meta events "newListener" and "removeListener" cannot be emitted externally.`);
     }
-    for (let i = 0; i < listeners.length; ) {
-      const { listener, once } = listeners[i];
-      if (once) {
-        this.remove(eventName, listeners, i);
-      } else {
-        i++;
-      }
-      listener(...args);
-    }
-    return true;
+    return this.#emit(eventName, args);
   }
   /**
    * Gets the event names with event listeners.
@@ -3829,17 +3829,8 @@ var EventEmitter = class {
    * @returns Number of event listeners.
    */
   listenerCount(eventName, listener) {
-    const listeners = this.events.get(eventName);
-    if (listeners === void 0 || listener == void 0) {
-      return listeners?.length || 0;
-    }
-    let count = 0;
-    listeners.forEach((ev) => {
-      if (ev.listener === listener) {
-        count++;
-      }
-    });
-    return count;
+    const listeners = this.events.get(eventName)?.listeners ?? [];
+    return listeners.filter(({ disposed, invoke }) => !disposed && (listener === void 0 || invoke === listener)).length;
   }
   /**
    * Gets the event listeners for the event named {@link eventName}.
@@ -3847,58 +3838,59 @@ var EventEmitter = class {
    * @returns The event listeners.
    */
   listeners(eventName) {
-    return Array.from(this.events.get(eventName) || []).map(({ listener }) => listener);
+    return (this.events.get(eventName)?.listeners ?? []).filter(({ disposed }) => !disposed).map(({ invoke }) => invoke);
   }
   /**
-   * Removes the event {@link listener} for the event named {@link eventName}.
+   * Removes all instances of the event {@link listener} registered with {@link eventName}.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
    * @returns This instance with the event {@link listener} removed.
    */
   off(eventName, listener) {
-    const listeners = this.events.get(eventName) ?? [];
-    for (let i = listeners.length - 1; i >= 0; i--) {
-      if (listeners[i].listener === listener) {
-        this.remove(eventName, listeners, i);
-      }
-    }
-    return this;
+    return this.removeListener(eventName, listener);
   }
   /**
    * Adds the event {@link listener} for the event named {@link eventName}.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
+   * @param options Event listener options.
    * @returns This instance with the event {@link listener} added.
    */
-  on(eventName, listener) {
-    return this.add(eventName, listener, (listeners) => listeners.push({ listener }));
+  on(eventName, listener, options = DEFAULT_OPTIONS) {
+    return this.addListener(eventName, listener, options);
   }
   /**
    * Adds the **one-time** event {@link listener} for the event named {@link eventName}.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
+   * @param options Event listener options.
    * @returns This instance with the event {@link listener} added.
    */
-  once(eventName, listener) {
-    return this.add(eventName, listener, (listeners) => listeners.push({ listener, once: true }));
+  once(eventName, listener, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener, { once: true, signal: options.signal }, false);
+    return this;
   }
   /**
    * Adds the event {@link listener} to the beginning of the listeners for the event named {@link eventName}.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
+   * @param options Event listener options.
    * @returns This instance with the event {@link listener} prepended.
    */
-  prependListener(eventName, listener) {
-    return this.add(eventName, listener, (listeners) => listeners.splice(0, 0, { listener }));
+  prependListener(eventName, listener, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener, options, true);
+    return this;
   }
   /**
    * Adds the **one-time** event {@link listener} to the beginning of the listeners for the event named {@link eventName}.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
+   * @param options Event listener options.
    * @returns This instance with the event {@link listener} prepended.
    */
-  prependOnceListener(eventName, listener) {
-    return this.add(eventName, listener, (listeners) => listeners.splice(0, 0, { listener, once: true }));
+  prependOnceListener(eventName, listener, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener, { once: true, signal: options.signal }, true);
+    return this;
   }
   /**
    * Removes all event listeners for the event named {@link eventName}.
@@ -3906,53 +3898,180 @@ var EventEmitter = class {
    * @returns This instance with the event listeners removed
    */
   removeAllListeners(eventName) {
-    const listeners = this.events.get(eventName) ?? [];
-    while (listeners.length > 0) {
-      this.remove(eventName, listeners, 0);
+    const event = this.events.get(eventName);
+    if (!event) {
+      return this;
     }
-    this.events.delete(eventName);
+    try {
+      for (const listener of [...event.listeners]) {
+        this.#dispose(eventName, listener);
+      }
+    } finally {
+      this.#cleanup(eventName);
+    }
     return this;
   }
   /**
-   * Removes the event {@link listener} for the event named {@link eventName}.
+   * Removes all matching event {@link listener} registered with {@link eventName}.
    * @param eventName Name of the event.
-   * @param listener Event handler function.
+   * @param listener Event listener function.
    * @returns This instance with the event {@link listener} removed.
    */
   removeListener(eventName, listener) {
-    return this.off(eventName, listener);
-  }
-  /**
-   * Adds the event {@link listener} for the event named {@link eventName}.
-   * @param eventName Name of the event.
-   * @param listener Event handler function.
-   * @param fn Function responsible for adding the new event handler function.
-   * @returns This instance with event {@link listener} added.
-   */
-  add(eventName, listener, fn) {
-    let listeners = this.events.get(eventName);
-    if (listeners === void 0) {
-      listeners = [];
-      this.events.set(eventName, listeners);
+    const event = this.events.get(eventName);
+    if (!event) {
+      return this;
     }
-    fn(listeners);
-    if (eventName !== "newListener") {
-      const args = [eventName, listener];
-      this.emit("newListener", ...args);
+    try {
+      for (const currListener of [...event.listeners]) {
+        if (currListener.invoke === listener) {
+          this.#dispose(eventName, currListener);
+        }
+      }
+    } finally {
+      this.#cleanup(eventName);
     }
     return this;
   }
   /**
-   * Removes the listener at the given index.
+   * Registers the event {@link listener} for the event named {@link eventName}.
+   *
+   * Emits `newListener` before the listener is registered (unless {@link eventName} is `newListener`). When
+   * {@link EventListenerOptions.signal} is provided, the listener is removed when the signal is aborted.
    * @param eventName Name of the event.
-   * @param listeners Listeners registered with the event.
-   * @param index Index of the listener to remove.
+   * @param listener Event listener function.
+   * @param options Event listener options.
+   * @param prepend Whether the listener is added to the beginning, rather than the end, of the event's listeners.
+   * @returns The registered listener; otherwise `undefined` when {@link EventListenerOptions.signal} is, or becomes, aborted
+   * before registration.
    */
-  remove(eventName, listeners, index) {
-    const [{ listener }] = listeners.splice(index, 1);
-    if (eventName !== "removeListener") {
-      const args = [eventName, listener];
-      this.emit("removeListener", ...args);
+  #add(eventName, listener, options, prepend) {
+    const { signal } = options;
+    if (signal?.aborted) {
+      return;
+    }
+    if (eventName !== "newListener") {
+      this.#emit("newListener", [eventName, listener]);
+    }
+    if (signal?.aborted) {
+      return;
+    }
+    const newListener = {
+      disposed: false,
+      invoke: listener,
+      once: options.once,
+      onAbort: void 0,
+      signal
+    };
+    if (signal) {
+      newListener.onAbort = () => this.#remove(eventName, newListener);
+      signal.addEventListener("abort", newListener.onAbort, { once: true });
+    }
+    let event = this.events.get(eventName);
+    if (event === void 0) {
+      event = { listeners: [], needsCleanup: false };
+      this.events.set(eventName, event);
+    }
+    if (prepend) {
+      event.listeners.unshift(newListener);
+    } else {
+      event.listeners.push(newListener);
+    }
+    return newListener;
+  }
+  /**
+   * Removes disposed listeners from the event named {@link eventName}, and deletes the event when no listeners remain.
+   *
+   * Disposing of a listener only flags it; this performs the removal, and is called once an operation has finished
+   * disposing of listeners.
+   * @param eventName Name of the event.
+   */
+  #cleanup(eventName) {
+    const event = this.events.get(eventName);
+    if (!event?.needsCleanup) {
+      return;
+    }
+    event.needsCleanup = false;
+    const { listeners } = event;
+    let write = 0;
+    for (const listener of listeners) {
+      if (!listener.disposed) {
+        listeners[write++] = listener;
+      }
+    }
+    listeners.length = write;
+    if (write === 0) {
+      this.events.delete(eventName);
+    }
+  }
+  /**
+   * Disposes of the {@link listener}, flagging it, and the event named {@link eventName}, for cleanup.
+   *
+   * Unregisters the abort handler from the listener's signal, and emits `removeListener` unless the listener belongs to
+   * `removeListener`, or was removed by its signal being aborted.
+   * @param eventName Name of the event the listener is registered with.
+   * @param listener Listener to dispose of.
+   */
+  #dispose(eventName, listener) {
+    if (listener.disposed) {
+      return;
+    }
+    listener.disposed = true;
+    const event = this.events.get(eventName);
+    if (event) {
+      event.needsCleanup = true;
+    }
+    const { onAbort, signal } = listener;
+    if (signal && onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    }
+    if (eventName !== "removeListener" && signal?.aborted !== true) {
+      this.#emit("removeListener", [eventName, listener.invoke]);
+    }
+  }
+  /**
+   * Emits the {@link eventName}, invoking all event listeners with the specified {@link args}.
+   * @param eventName Name of the event, including built-in events.
+   * @param args Arguments supplied to each event listener.
+   * @returns `true` when there was a listener associated with the event; otherwise `false`.
+   */
+  #emit(eventName, args) {
+    const event = this.events.get(eventName);
+    if (event === void 0) {
+      return false;
+    }
+    let emitted = false;
+    try {
+      for (const listener of [...event.listeners]) {
+        if (listener.disposed) {
+          continue;
+        }
+        if (listener.signal?.aborted) {
+          this.#dispose(eventName, listener);
+          continue;
+        }
+        if (listener.once) {
+          this.#dispose(eventName, listener);
+        }
+        emitted = true;
+        const { invoke } = listener;
+        invoke(...args);
+      }
+    } finally {
+      this.#cleanup(eventName);
+    }
+    return emitted;
+  }
+  /**
+   * Disposes of the {@link listener}, and immediately removes it from the event named {@link eventName}.
+   * @param eventName Name of the event the listener is registered with.
+   * @param listener Listener to remove.
+   */
+  #remove(eventName, listener) {
+    try {
+      this.#dispose(eventName, listener);
+    } finally {
+      this.#cleanup(eventName);
     }
   }
 };
@@ -15249,18 +15368,7 @@ var OptionGroup = external_exports.object({
   label: external_exports.string()
 });
 
-// node_modules/ws/wrapper.mjs
-var import_stream = __toESM(require_stream(), 1);
-var import_extension = __toESM(require_extension(), 1);
-var import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
-var import_receiver = __toESM(require_receiver(), 1);
-var import_sender = __toESM(require_sender(), 1);
-var import_subprotocol = __toESM(require_subprotocol(), 1);
-var import_websocket = __toESM(require_websocket(), 1);
-var import_websocket_server = __toESM(require_websocket_server(), 1);
-var wrapper_default = import_websocket.default;
-
-// node_modules/@elgato/schemas/dist/streamdeck/plugins/index.mjs
+// node_modules/@elgato/schemas/dist/streamdeck/plugins/device-type.js
 var DeviceType;
 (function(DeviceType2) {
   DeviceType2[DeviceType2["StreamDeck"] = 0] = "StreamDeck";
@@ -15278,6 +15386,8 @@ var DeviceType;
   DeviceType2[DeviceType2["Galleon100SD"] = 12] = "Galleon100SD";
   DeviceType2[DeviceType2["StreamDeckPlusXL"] = 13] = "StreamDeckPlusXL";
 })(DeviceType || (DeviceType = {}));
+
+// node_modules/@elgato/schemas/dist/streamdeck/plugins/layout/layout.js
 var BarSubType;
 (function(BarSubType2) {
   BarSubType2[BarSubType2["Rectangle"] = 0] = "Rectangle";
@@ -15287,7 +15397,15 @@ var BarSubType;
   BarSubType2[BarSubType2["Groove"] = 4] = "Groove";
 })(BarSubType || (BarSubType = {}));
 
-// node_modules/@elgato/streamdeck/dist/api/registration/parameters.js
+// node_modules/@streamdeck/core/dist/target.js
+var Target;
+(function(Target2) {
+  Target2[Target2["HardwareAndSoftware"] = 0] = "HardwareAndSoftware";
+  Target2[Target2["Hardware"] = 1] = "Hardware";
+  Target2[Target2["Software"] = 2] = "Software";
+})(Target || (Target = {}));
+
+// node_modules/@streamdeck/core/dist/registration/parameters.js
 var RegistrationParameter;
 (function(RegistrationParameter2) {
   RegistrationParameter2["Port"] = "-port";
@@ -15296,15 +15414,18 @@ var RegistrationParameter;
   RegistrationParameter2["RegisterEvent"] = "-registerEvent";
 })(RegistrationParameter || (RegistrationParameter = {}));
 
-// node_modules/@elgato/streamdeck/dist/api/target.js
-var Target;
-(function(Target2) {
-  Target2[Target2["HardwareAndSoftware"] = 0] = "HardwareAndSoftware";
-  Target2[Target2["Hardware"] = 1] = "Hardware";
-  Target2[Target2["Software"] = 2] = "Software";
-})(Target || (Target = {}));
+// node_modules/ws/wrapper.mjs
+var import_stream = __toESM(require_stream(), 1);
+var import_extension = __toESM(require_extension(), 1);
+var import_permessage_deflate = __toESM(require_permessage_deflate(), 1);
+var import_receiver = __toESM(require_receiver(), 1);
+var import_sender = __toESM(require_sender(), 1);
+var import_subprotocol = __toESM(require_subprotocol(), 1);
+var import_websocket = __toESM(require_websocket(), 1);
+var import_websocket_server = __toESM(require_websocket_server(), 1);
+var wrapper_default = import_websocket.default;
 
-// node_modules/@elgato/streamdeck/dist/plugin/common/version.js
+// node_modules/@elgato/streamdeck/dist/common/version.js
 var Version = class {
   /**
    * Build version number.
@@ -15331,7 +15452,7 @@ var Version = class {
     if (result === null) {
       throw new Error(`Invalid format; expected "{major}[.{minor}[.{patch}[.{build}]]]" but was "${value}"`);
     }
-    [, this.major, this.minor, this.patch, this.build] = [...result.map((value2) => parseInt(value2) || 0)];
+    [, this.major = 0, this.minor = 0, this.patch = 0, this.build = 0] = result.map((value2) => parseInt(value2) || 0);
   }
   /**
    * Compares this instance to the {@link other} {@link Version}.
@@ -15339,13 +15460,10 @@ var Version = class {
    * @returns `-1` when this instance is less than the {@link other}, `1` when this instance is greater than {@link other}, otherwise `0`.
    */
   compareTo(other) {
-    const segments = ({ major, minor, build, patch }) => [major, minor, build, patch];
-    const thisSegments = segments(this);
-    const otherSegments = segments(other);
-    for (let i = 0; i < 4; i++) {
-      if (thisSegments[i] < otherSegments[i]) {
+    for (const segment of ["major", "minor", "build", "patch"]) {
+      if (this[segment] < other[segment]) {
         return -1;
-      } else if (thisSegments[i] > otherSegments[i]) {
+      } else if (this[segment] > other[segment]) {
         return 1;
       }
     }
@@ -15356,6 +15474,10 @@ var Version = class {
     return `${this.major}.${this.minor}`;
   }
 };
+
+// node_modules/@elgato/streamdeck/dist/logging/index.js
+var import_node_path3 = __toESM(require("node:path"), 1);
+var import_node_process = require("node:process");
 
 // node_modules/@elgato/utils/dist/logging/console-target.js
 var ConsoleTarget = class {
@@ -15605,13 +15727,13 @@ var FileTarget = class {
       if (entry.isDirectory() || entry.name.indexOf(this.#options.fileName) < 0) {
         return prev;
       }
-      const match = entry.name.substring(this.#options.fileName.length).match(regex);
-      if (match?.length !== 2) {
+      const logIndex = entry.name.substring(this.#options.fileName.length).match(regex)?.[1];
+      if (!logIndex) {
         return prev;
       }
       prev.push({
         path: import_node_path.default.join(this.#options.dest, entry.name),
-        index: parseInt(match[1])
+        index: parseInt(logIndex)
       });
       return prev;
     }, []).sort(({ index: a }, { index: b }) => {
@@ -15633,6 +15755,9 @@ var FileTarget = class {
     const logFiles = this.getLogFiles();
     for (let i = logFiles.length - 1; i >= 0; i--) {
       const log = logFiles[i];
+      if (!log) {
+        continue;
+      }
       if (i >= this.#options.maxFileCount - 1) {
         import_node_fs.default.rmSync(log.path);
       } else {
@@ -15642,11 +15767,7 @@ var FileTarget = class {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/logging/index.js
-var import_node_path3 = __toESM(require("node:path"), 1);
-var import_node_process = require("node:process");
-
-// node_modules/@elgato/streamdeck/dist/plugin/common/utils.js
+// node_modules/@elgato/streamdeck/dist/common/utils.js
 var import_node_path2 = __toESM(require("node:path"), 1);
 var __isDebugMode = void 0;
 function isDebugMode() {
@@ -15664,7 +15785,7 @@ function getPluginUUID() {
   return suffixIndex < 0 ? name : name.substring(0, suffixIndex);
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/logging/index.js
+// node_modules/@elgato/streamdeck/dist/logging/index.js
 var fileTarget = new FileTarget({
   dest: import_node_path3.default.join((0, import_node_process.cwd)(), "logs"),
   fileName: getPluginUUID(),
@@ -15683,7 +15804,7 @@ var logger = new Logger({
 });
 process.once("uncaughtException", (err) => logger.error("Process encountered uncaught exception", err));
 
-// node_modules/@elgato/streamdeck/dist/plugin/connection.js
+// node_modules/@elgato/streamdeck/dist/connection.js
 var Connection = class extends EventEmitter {
   /**
    * Private backing field for {@link Connection.registrationParameters}.
@@ -15765,6 +15886,9 @@ var Connection = class extends EventEmitter {
     for (let i = 0; i < process.argv.length - 1; i++) {
       const param = process.argv[i];
       const value = process.argv[++i];
+      if (value === void 0) {
+        break;
+      }
       switch (param) {
         case RegistrationParameter.Port:
           scopedLogger.debug(`port=${value}`);
@@ -15822,7 +15946,7 @@ var Connection = class extends EventEmitter {
 };
 var connection = new Connection();
 
-// node_modules/@elgato/streamdeck/dist/plugin/events/event.js
+// node_modules/@elgato/streamdeck/dist/events/event.js
 var Event = class {
   /**
    * Event that occurred.
@@ -15837,7 +15961,7 @@ var Event = class {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/events/action-event.js
+// node_modules/@elgato/streamdeck/dist/events/action-event.js
 var ActionWithoutPayloadEvent = class extends Event {
   action;
   /**
@@ -15866,7 +15990,7 @@ var ActionEvent = class extends ActionWithoutPayloadEvent {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/manifest.js
+// node_modules/@elgato/streamdeck/dist/manifest.js
 var import_node_fs2 = require("node:fs");
 var import_node_path4 = require("node:path");
 var manifest = new Lazy(() => {
@@ -15900,10 +16024,10 @@ function getManifest() {
   return manifest.value;
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/settings.js
+// node_modules/@elgato/streamdeck/dist/settings.js
 var import_node_crypto = require("node:crypto");
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/cache.js
+// node_modules/@elgato/streamdeck/dist/actions/cache.js
 var SettingsCache = class {
   /**
    * Underlying map of action ID to cached settings.
@@ -15942,7 +16066,7 @@ var SettingsCache = class {
 };
 var settingsCache = new SettingsCache();
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/config.js
+// node_modules/@elgato/streamdeck/dist/actions/config.js
 var actionConfig = {
   /**
    * Determines the behavior of when `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired.
@@ -15958,7 +16082,7 @@ var actionConfig = {
   useLegacySettingsBehavior: false
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/store.js
+// node_modules/@elgato/streamdeck/dist/actions/store.js
 var __items = /* @__PURE__ */ new Map();
 var ReadOnlyActionStore = class extends Enumerable {
   /**
@@ -15994,7 +16118,7 @@ var ActionStore = class extends ReadOnlyActionStore {
 };
 var actionStore = new ActionStore();
 
-// node_modules/@elgato/streamdeck/dist/plugin/events/application-event.js
+// node_modules/@elgato/streamdeck/dist/events/application-event.js
 var ApplicationEvent = class extends Event {
   /**
    * Monitored application that was launched/terminated.
@@ -16010,7 +16134,7 @@ var ApplicationEvent = class extends Event {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/events/device-event.js
+// node_modules/@elgato/streamdeck/dist/events/device-event.js
 var DeviceEvent = class extends Event {
   device;
   /**
@@ -16024,7 +16148,7 @@ var DeviceEvent = class extends Event {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/events/deep-link-event.js
+// node_modules/@elgato/streamdeck/dist/events/deep-link-event.js
 var DidReceiveDeepLinkEvent = class extends Event {
   /**
    * Deep-link URL routed from Stream Deck.
@@ -16088,7 +16212,7 @@ var DeepLinkURL = class _DeepLinkURL {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/events/global-settings-event.js
+// node_modules/@elgato/streamdeck/dist/events/global-settings-event.js
 var DidReceiveGlobalSettingsEvent = class extends Event {
   /**
    * Settings associated with the event.
@@ -16104,7 +16228,7 @@ var DidReceiveGlobalSettingsEvent = class extends Event {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/events/ui-message-event.js
+// node_modules/@elgato/streamdeck/dist/events/ui-message-event.js
 var SendToPluginEvent = class extends Event {
   action;
   /**
@@ -16123,7 +16247,7 @@ var SendToPluginEvent = class extends Event {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/validation.js
+// node_modules/@elgato/streamdeck/dist/validation.js
 function requiresVersion(minimumVersion, streamDeckVersion, feature) {
   const required3 = {
     major: Math.floor(minimumVersion),
@@ -16141,7 +16265,7 @@ function requiresVersion(minimumVersion, streamDeckVersion, feature) {
   }
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/settings.js
+// node_modules/@elgato/streamdeck/dist/settings.js
 var settings = {
   /**
    * Determines the behavior of when `onDidReceiveSettings` and `onDidReceiveGlobalSettings` are fired.
@@ -16258,7 +16382,7 @@ function validateSettingsBehavior() {
   }
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/ui.js
+// node_modules/@elgato/streamdeck/dist/ui.js
 var UIController = class {
   /**
    * Action associated with the current property inspector.
@@ -16367,7 +16491,7 @@ var UIController = class {
 };
 var ui = new UIController();
 
-// node_modules/@elgato/streamdeck/dist/plugin/devices/store.js
+// node_modules/@elgato/streamdeck/dist/devices/store.js
 var __items2 = /* @__PURE__ */ new Map();
 var ReadOnlyDeviceStore = class extends Enumerable {
   /**
@@ -16396,7 +16520,7 @@ var DeviceStore = class extends ReadOnlyDeviceStore {
 };
 var deviceStore = new DeviceStore();
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/context.js
+// node_modules/@elgato/streamdeck/dist/actions/context.js
 var ActionContext = class {
   /**
    * Device the action is associated with.
@@ -16462,7 +16586,7 @@ var ActionContext = class {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/action-base.js
+// node_modules/@elgato/streamdeck/dist/actions/action-base.js
 var import_node_crypto2 = require("node:crypto");
 var REQUEST_TIMEOUT = 15 * 1e3;
 var ActionBase = class extends ActionContext {
@@ -16581,7 +16705,7 @@ var ActionBase = class extends ActionContext {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/dial.js
+// node_modules/@elgato/streamdeck/dist/actions/dial.js
 var DialAction = class extends ActionBase {
   /**
    * Private backing field for the coordinates.
@@ -16700,7 +16824,7 @@ var DialAction = class extends ActionBase {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/key.js
+// node_modules/@elgato/streamdeck/dist/actions/key.js
 var KeyAction = class extends ActionBase {
   /**
    * Private backing field for the coordinates.
@@ -16821,7 +16945,7 @@ var KeyAction = class extends ActionBase {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/neo-infobar.js
+// node_modules/@elgato/streamdeck/dist/actions/neo-infobar.js
 var NeoInfobarAction = class extends ActionBase {
   /**
    * Private backing field for the coordinates.
@@ -16889,7 +17013,7 @@ var NeoInfobarAction = class extends ActionBase {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/service.js
+// node_modules/@elgato/streamdeck/dist/actions/service.js
 var manifest2 = new Lazy(() => getManifest());
 var ActionService = class extends ReadOnlyActionStore {
   /**
@@ -17118,7 +17242,7 @@ var ActionService = class extends ReadOnlyActionStore {
 };
 var actionService = new ActionService();
 
-// node_modules/@elgato/streamdeck/dist/plugin/devices/device.js
+// node_modules/@elgato/streamdeck/dist/devices/device.js
 var Device = class {
   /**
    * Private backing field for {@link Device.isConnected}.
@@ -17196,7 +17320,7 @@ var Device = class {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/devices/service.js
+// node_modules/@elgato/streamdeck/dist/devices/service.js
 var DeviceService = class extends ReadOnlyDeviceStore {
   /**
    * Initializes a new instance of the {@link DeviceService}.
@@ -17247,7 +17371,7 @@ var DeviceService = class extends ReadOnlyDeviceStore {
 };
 var deviceService = new DeviceService();
 
-// node_modules/@elgato/streamdeck/dist/plugin/i18n.js
+// node_modules/@elgato/streamdeck/dist/i18n.js
 var import_node_fs3 = __toESM(require("node:fs"), 1);
 var import_node_path5 = __toESM(require("node:path"), 1);
 function fileSystemLocaleProvider(language) {
@@ -17271,7 +17395,7 @@ function parseLocalizations(contents) {
   throw new TypeError(`Translations must be a JSON object nested under a property named "Localization"`);
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/profiles.js
+// node_modules/@elgato/streamdeck/dist/profiles.js
 var profiles_exports = {};
 __export(profiles_exports, {
   switchToProfile: () => switchToProfile
@@ -17291,7 +17415,7 @@ function switchToProfile(deviceId, profile, page) {
   });
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/system.js
+// node_modules/@elgato/streamdeck/dist/system.js
 var system_exports = {};
 __export(system_exports, {
   onApplicationDidLaunch: () => onApplicationDidLaunch,
@@ -17322,7 +17446,7 @@ function openUrl(url2) {
   });
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/decorators.js
+// node_modules/@elgato/streamdeck/dist/actions/decorators.js
 function action(definition) {
   const manifestId = definition.UUID;
   return function(target, context) {
@@ -17335,7 +17459,7 @@ function action(definition) {
   };
 }
 
-// node_modules/@elgato/streamdeck/dist/plugin/actions/singleton-action.js
+// node_modules/@elgato/streamdeck/dist/actions/singleton-action.js
 var SingletonAction = class {
   /**
    * The universally-unique value that identifies the action within the manifest.
@@ -17350,7 +17474,7 @@ var SingletonAction = class {
   }
 };
 
-// node_modules/@elgato/streamdeck/dist/plugin/index.js
+// node_modules/@elgato/streamdeck/dist/index.js
 var i18n;
 var streamDeck = {
   /**
@@ -17424,7 +17548,7 @@ var streamDeck = {
     await connection.connect();
   }
 };
-var plugin_default = streamDeck;
+var dist_default = streamDeck;
 
 // src/usage-core.ts
 var import_node_fs4 = require("node:fs");
@@ -18971,7 +19095,7 @@ function sendProfiles(ev) {
     label: p.plan ? `${p.displayName} (${p.plan})` : p.displayName,
     value: p.configDir
   }));
-  plugin_default.ui.sendToPropertyInspector({
+  dist_default.ui.sendToPropertyInspector({
     event: "profiles",
     // An empty list would leave the dropdown blank with no explanation.
     items: items.length ? items : [{ label: "No Claude data found", value: "" }]
@@ -19060,21 +19184,11 @@ var UsageInfobar = class extends (_a3 = UsageMeter) {
 _init3 = __decoratorStart(_a3);
 UsageInfobar = __decorateElement(_init3, 0, "UsageInfobar", _UsageInfobar_decorators, UsageInfobar);
 __runInitializers(_init3, 1, UsageInfobar);
-plugin_default.actions.registerAction(new UsageMeter());
-plugin_default.actions.registerAction(new UsageDial());
-plugin_default.actions.registerAction(new UsageInfobar());
-plugin_default.connect();
+dist_default.actions.registerAction(new UsageMeter());
+dist_default.actions.registerAction(new UsageDial());
+dist_default.actions.registerAction(new UsageInfobar());
+dist_default.connect();
 setTimeout(() => refreshAll(false).catch(() => {
 }), 1500);
 setInterval(() => refreshAll(false).catch(() => {
 }), 6e4);
-/*! Bundled license information:
-
-@elgato/schemas/dist/streamdeck/plugins/index.mjs:
-  (**!
-   * @author Elgato
-   * @module elgato/streamdeck
-   * @license MIT
-   * @copyright Copyright (c) Corsair Memory Inc.
-   *)
-*/
