@@ -115,5 +115,7 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
   `scripts/sync-version.mjs`, rebuilds, packs, and publishes a **GitHub Release**
   with the `.streamDeckPlugin` attached.
 
-So `fix:` → patch, `feat:` → minor, and a `feat!:`/`BREAKING CHANGE:` → major.
+So `feat:` → minor, a `BREAKING CHANGE:` footer → major, and every other type
+(`fix:`, `chore:`, `docs:`, …) → patch. The `feat!:` shorthand isn't recognized by
+the angular preset, so use the footer for breaking changes.
 No manual version bumps — just write conventional commits.
