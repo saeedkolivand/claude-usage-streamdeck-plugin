@@ -108,8 +108,9 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 
 - Every push/PR runs **CI** (`.github/workflows/ci.yml`): build → `validate` →
   `pack`, with the `.streamDeckPlugin` uploaded as a build artifact.
-- Every push to `main` runs **Release** (`.github/workflows/release.yml`):
-  semantic-release reads the commits, picks the next version, syncs it into
+- **Release** (`.github/workflows/release.yml`) runs only when a maintainer
+  starts it from **Actions → Release → Run workflow** on `main`.
+  semantic-release reads the commits since the last tag, picks the next version, syncs it into
   `package.json` and `manifest.json` (4-part numeric) via
   `scripts/sync-version.mjs`, rebuilds, packs, and publishes a **GitHub Release**
   with the `.streamDeckPlugin` attached.

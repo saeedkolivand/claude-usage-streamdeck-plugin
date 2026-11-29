@@ -1,8 +1,9 @@
 name: Release
 
+# Manual: Actions → Release → Run workflow (on main). Everything merged since
+# the last tag goes into that one release.
 on:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 # semantic-release needs to push the version-bump commit + tag and create a Release.
 permissions:
