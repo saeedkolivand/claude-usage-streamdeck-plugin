@@ -797,7 +797,8 @@ async function readEntries(path: string, size: number, mtime: number): Promise<F
       const { bytesRead } = await fh.read(probe, 0, 1, cached.offset - 1);
       if (bytesRead === 1 && probe[0] === 0x0a) {
         start = cached.offset;
-        entries = cached.entries;
+        // Copy: an overlapping getLogStats call may be appending to the same cache.
+        entries = cached.entries.slice();
       }
     }
 

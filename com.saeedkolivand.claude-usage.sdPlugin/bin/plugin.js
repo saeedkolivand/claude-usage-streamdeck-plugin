@@ -17919,7 +17919,7 @@ async function readEntries(path5, size, mtime) {
       const { bytesRead } = await fh.read(probe, 0, 1, cached2.offset - 1);
       if (bytesRead === 1 && probe[0] === 10) {
         start = cached2.offset;
-        entries = cached2.entries;
+        entries = cached2.entries.slice();
       }
     }
     const len = size - start;

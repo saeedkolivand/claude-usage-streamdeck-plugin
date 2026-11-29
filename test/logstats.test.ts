@@ -75,4 +75,15 @@ describe("getLogStats incremental parsing", () => {
     assert.equal(s.todayTokens, 5);
     assert.equal(s.weekTokens, 5);
   });
+
+  test("overlapping passes don't duplicate cached entries", async () => {
+    // Entries without a request id skip dedupe, so a duplicated cache entry
+    // would show up in the totals.
+    const noId = (tokens: number) => line("", tokens);
+    writeFileSync(file, noId(1));
+    assert.equal((await getLogStats(true, configDir)).todayTokens, 1);
+    appendFileSync(file, noId(2));
+    await Promise.all([getLogStats(true, configDir), getLogStats(true, configDir)]);
+    assert.equal((await getLogStats(true, configDir)).todayTokens, 3);
+  });
 });
