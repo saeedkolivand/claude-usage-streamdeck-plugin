@@ -503,14 +503,14 @@ export function color(pct: number | null, warn: number, crit: number): string {
   return "#22c55e"; // green
 }
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 // Rough Arial advance widths (in em) — enough to fit the title to the key width
 // without measuring real glyphs. Narrow chars, the wide m/w/M/W, and capitals
 // are grouped; everything else is treated as a mid-width glyph.
-function textWidthEm(s: string): number {
+export function textWidthEm(s: string): number {
   let w = 0;
   for (const ch of s) {
     if (" fijltr.,:;'!|".includes(ch)) w += 0.3;
