@@ -89,6 +89,28 @@
       .face-row button:hover:not(:disabled) {
         background: #4d4d4d;
       }
+      .cc-kind {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin-bottom: 4px;
+      }
+      .cc-kind sdpi-select {
+        width: 100%;
+      }
+      .cc-thumb {
+        cursor: pointer;
+        border-radius: 4px;
+        align-self: flex-start;
+      }
+      .cc-thumb.infobar {
+        width: 100%;
+        max-width: 232px;
+      }
+      .cc-thumb.key {
+        width: 72px;
+        height: 72px;
+      }
       .face-row button:disabled {
         opacity: 0.35;
         cursor: default;
@@ -96,7 +118,7 @@
     </style>
   </head>
   <body>
-    <sdpi-item label="Profile">
+    <sdpi-item label="Profile" id="item-profile">
       <sdpi-select setting="profile" datasource="profiles" id="profile-select"></sdpi-select>
     </sdpi-item>
     <div class="group" id="group-profile" hidden>
@@ -104,7 +126,7 @@
         <sdpi-textfield setting="profilePath" placeholder="/path/to/.claude"></sdpi-textfield>
       </sdpi-item>
     </div>
-    <sdpi-item label="">
+    <sdpi-item label="" id="hint-profile">
       <small class="hint">
         Each profile is a separate Claude account — a config folder holding a
         <code>projects</code> directory. Set it <b>per key</b>, so one key can
@@ -270,7 +292,7 @@
       </sdpi-item>
     </div>
 
-    <details>
+    <details id="appearance">
       <summary>Appearance — colors for this key</summary>
       <sdpi-item label="Background">
         <sdpi-color setting="bg"></sdpi-color>
@@ -339,7 +361,146 @@
       </details>
     </div>
 
-    <sdpi-item label="">
+    <details class="group" id="group-alerts">
+      <summary>Claude Code notifications</summary>
+      <div class="group" id="cc-master" hidden>
+        <sdpi-item label="">
+          <sdpi-checkbox setting="ccShow" id="cc-show" label="Also show Claude Code notifications"></sdpi-checkbox>
+        </sdpi-item>
+      </div>
+      <div class="group" id="cc-splash" hidden>
+        <sdpi-item label="Splash image">
+          <sdpi-file setting="badgeImage" accept="image/png, image/jpeg, image/gif, image/webp, image/svg+xml"></sdpi-file>
+        </sdpi-item>
+        <sdpi-item label="">
+          <small class="hint">
+            What this key shows while nothing waits, with a green check on top.
+            Leave it empty for the gauge, or pick any image (PNG, JPG, GIF, WebP
+            or SVG, up to 256 KB) — Claude Code's logo, for instance.
+          </small>
+        </sdpi-item>
+      </div>
+      <div class="group" id="cc-body">
+        <sdpi-item label="Show">
+          <div class="face-list" id="cc-kinds">
+            <div class="cc-kind" data-kind="permission" data-key="ccPermission">
+              <label class="face-row">
+                <input type="checkbox" checked />
+                <span class="swatch" style="background:#facc15"></span>
+                <span class="face-name">Permission requests</span>
+                <button type="button" class="cc-play" title="Play it on this key, with its sound">&#9654;</button>
+              </label>
+              <img class="cc-thumb" alt="" title="Play it on this key, with its sound" />
+              <sdpi-select setting="ccSoundPermission" global default="knock" class="cc-sound" data-kind="Permission">
+                <option value="none">No sound</option>
+                <option value="chime">Chime</option>
+                <option value="ping">Ping</option>
+                <option value="knock">Knock</option>
+                <option value="alarm">Alarm</option>
+                <option value="bubble">Bubble</option>
+                <option value="custom">Custom file…</option>
+              </sdpi-select>
+              <div class="group" id="cc-file-Permission" hidden>
+                <sdpi-file setting="ccSoundFilePermission" global accept="audio/wav, .wav"></sdpi-file>
+              </div>
+            </div>
+            <div class="cc-kind" data-kind="question" data-key="ccQuestion">
+              <label class="face-row">
+                <input type="checkbox" checked />
+                <span class="swatch" style="background:#f97316"></span>
+                <span class="face-name">Questions</span>
+                <button type="button" class="cc-play" title="Play it on this key, with its sound">&#9654;</button>
+              </label>
+              <img class="cc-thumb" alt="" title="Play it on this key, with its sound" />
+              <sdpi-select setting="ccSoundQuestion" global default="chime" class="cc-sound" data-kind="Question">
+                <option value="none">No sound</option>
+                <option value="chime">Chime</option>
+                <option value="ping">Ping</option>
+                <option value="knock">Knock</option>
+                <option value="alarm">Alarm</option>
+                <option value="bubble">Bubble</option>
+                <option value="custom">Custom file…</option>
+              </sdpi-select>
+              <div class="group" id="cc-file-Question" hidden>
+                <sdpi-file setting="ccSoundFileQuestion" global accept="audio/wav, .wav"></sdpi-file>
+              </div>
+            </div>
+            <div class="cc-kind" data-kind="done" data-key="ccDone">
+              <label class="face-row">
+                <input type="checkbox" checked />
+                <span class="swatch" style="background:#22c55e"></span>
+                <span class="face-name">Finished turns</span>
+                <button type="button" class="cc-play" title="Play it on this key, with its sound">&#9654;</button>
+              </label>
+              <img class="cc-thumb" alt="" title="Play it on this key, with its sound" />
+              <sdpi-select setting="ccSoundDone" global default="ping" class="cc-sound" data-kind="Done">
+                <option value="none">No sound</option>
+                <option value="chime">Chime</option>
+                <option value="ping">Ping</option>
+                <option value="knock">Knock</option>
+                <option value="alarm">Alarm</option>
+                <option value="bubble">Bubble</option>
+                <option value="custom">Custom file…</option>
+              </sdpi-select>
+              <div class="group" id="cc-file-Done" hidden>
+                <sdpi-file setting="ccSoundFileDone" global accept="audio/wav, .wav"></sdpi-file>
+              </div>
+            </div>
+          </div>
+        </sdpi-item>
+        <sdpi-item label="Entrance">
+          <sdpi-select setting="ccEntrance" default="slide">
+            <option value="slide">Slide &amp; breathe</option>
+            <option value="strobe">Strobe</option>
+            <option value="sweep">Sweep</option>
+            <option value="marquee">Marquee</option>
+          </sdpi-select>
+        </sdpi-item>
+        <sdpi-item label="Text size: 100%" id="cc-size-item">
+          <sdpi-range setting="ccTextSize" min="60" max="160" step="10" default="100" id="cc-size"></sdpi-range>
+        </sdpi-item>
+        <div class="group" id="cc-icon" hidden>
+          <sdpi-item label="Icon size: 100%" id="cc-icon-item">
+            <sdpi-range setting="ccIconSize" min="40" max="130" step="10" default="100" id="cc-icon-size"></sdpi-range>
+          </sdpi-item>
+        </div>
+        <sdpi-item label="Wrap">
+          <sdpi-checkbox setting="ccWrap" default="true" label="Wrap long session names"></sdpi-checkbox>
+        </sdpi-item>
+        <sdpi-item label="">
+          <small class="hint">
+            Pick a sound under each preview; ▶ or a click on the preview plays
+            that alert, with its sound, on this key.
+            Waiting alerts stay until you answer in Claude Code; a finished
+            turn shows for 6 s. The badge counts the alerts waiting. Press a key
+            to dismiss the alert on it. Sounds play on this computer once per
+            alert, whatever key shows it, and are the same in every key's
+            settings; a custom sound must be a <code>.wav</code> file.
+          </small>
+        </sdpi-item>
+      </div>
+      <sdpi-item label="Status">
+        <small class="hint" id="cc-status">Checking…</small>
+      </sdpi-item>
+      <sdpi-item label="">
+        <sdpi-button id="cc-connect">Connect to Claude Code</sdpi-button>
+      </sdpi-item>
+      <sdpi-item label="">
+        <sdpi-button id="cc-disconnect">Disconnect</sdpi-button>
+      </sdpi-item>
+      <sdpi-item label="">
+        <small class="hint">
+          <b>Connect</b> adds the plugin's hooks to <code>settings.json</code> in
+          every Claude Code profile found (the first change keeps a
+          <code>.claude-usage-backup</code> copy); <b>Disconnect</b> removes only
+          those. Open sessions usually pick them up at once; restart one that
+          doesn't. Runs started with <code>claude -p</code> or the Agent SDK
+          never alert.
+        </small>
+      </sdpi-item>
+    </details>
+
+    <sdpi-item label="" id="hint-footer">
       <small class="hint">
         <b>Model weekly</b> is the per-model 7-day limit (e.g. the primary
         model's own cap) and shows <b>--</b> on plans that don't report one.
@@ -364,19 +525,33 @@
         // The Neo infobar shares this inspector but is always a carousel: no
         // metric picker, no per-metric colors, plus its own group.
         let infobar = false;
+        let alertKey = false;
+        let dial = false;
         const applyVisibility = () => {
           const m = infobar ? "carousel" : select.value || "session";
           for (const [id, visible] of Object.entries(groups)) {
-            document.getElementById(id).hidden = !visible(m);
+            document.getElementById(id).hidden = alertKey || !visible(m);
           }
-          document.getElementById("group-metric").hidden = infobar;
+          document.getElementById("group-metric").hidden = infobar || alertKey;
           document.getElementById("group-colors").hidden = infobar;
           document.getElementById("group-badge-art").hidden = infobar;
           document.getElementById("group-infobar").hidden = !infobar;
+          document.getElementById("group-alerts").hidden = dial;
+          document.getElementById("cc-master").hidden = infobar || alertKey;
+          document.getElementById("cc-splash").hidden = !alertKey;
+          document.getElementById("cc-icon").hidden = infobar;
+          document.getElementById("cc-body").hidden = !(infobar || alertKey || ccShow());
+          for (const id of ["item-profile", "hint-profile", "group-profile", "appearance", "hint-footer"]) {
+            if (alertKey) document.getElementById(id).hidden = true;
+          }
         };
         SDPIComponents.streamDeckClient.getConnectionInfo().then(({ actionInfo }) => {
           infobar = actionInfo?.action === "com.saeedkolivand.claude-usage.infobar";
+          alertKey = actionInfo?.action === "com.saeedkolivand.claude-usage.alert";
+          dial = actionInfo?.action === "com.saeedkolivand.claude-usage.dial";
+          if (infobar || alertKey) document.getElementById("group-alerts").open = true;
           applyVisibility();
+          loadAlertKinds();
           renderFaces(); // the badge row reads "Summary" there
           showBadgeSecs();
         });
@@ -388,7 +563,7 @@
         const profile = document.getElementById("profile-select");
         const showProfilePath = () => {
           const v = profile.value;
-          document.getElementById("group-profile").hidden = !(v === "" || v == null);
+          document.getElementById("group-profile").hidden = alertKey || !(v === "" || v == null);
         };
         profile.addEventListener("input", showProfilePath);
         profile.addEventListener("change", showProfilePath);
@@ -531,6 +706,84 @@
         mRange.addEventListener("input", showBadgeSecs);
         mRange.addEventListener("change", showBadgeSecs);
 
+        const ccShowBox = document.getElementById("cc-show");
+        const ccShow = () => ccShowBox.value === true || String(ccShowBox.value) === "true";
+        ccShowBox.addEventListener("change", applyVisibility);
+        ccShowBox.addEventListener("input", applyVisibility);
+        const askPlugin = (payload) => SDPIComponents.streamDeckClient.send("sendToPlugin", payload);
+        const thumbs = {};
+        const loadAlertKinds = async () => {
+          const { settings } = await SDPIComponents.streamDeckClient.getSettings();
+          for (const card of document.querySelectorAll(".cc-kind")) {
+            const { kind, key } = card.dataset;
+            const raw = settings[key];
+            const on = raw == null || raw === "" ? true : String(raw) !== "false";
+            const row = card.querySelector("label");
+            const box = row.querySelector("input");
+            box.checked = on;
+            row.className = "face-row" + (on ? "" : " off");
+            box.addEventListener("change", async () => {
+              const { settings: now } = await SDPIComponents.streamDeckClient.getSettings();
+              now[key] = box.checked;
+              await SDPIComponents.streamDeckClient.setSettings(now);
+              row.className = "face-row" + (box.checked ? "" : " off");
+            });
+            const sound = card.querySelector(".cc-sound");
+            const play = (ev) => {
+              ev.preventDefault();
+              askPlugin({ event: "ccPreview", kind, sound: sound.value });
+            };
+            row.querySelector(".cc-play").addEventListener("click", play);
+            thumbs[kind] = card.querySelector(".cc-thumb");
+            thumbs[kind].classList.add(infobar ? "infobar" : "key");
+            thumbs[kind].addEventListener("click", play);
+          }
+          askPlugin({ event: "ccPreviewFrames" });
+        };
+        const ccStatus = document.getElementById("cc-status");
+        SDPIComponents.streamDeckClient.sendToPropertyInspector.subscribe((msg) => {
+          const payload = msg?.payload;
+          if (payload?.event === "ccStatus") ccStatus.textContent = payload.text;
+          if (payload?.event === "ccPreviewFrames") {
+            for (const [kind, uri] of Object.entries(payload.frames || {})) if (thumbs[kind]) thumbs[kind].src = uri;
+          }
+        });
+        document.getElementById("cc-connect").addEventListener("click", () => {
+          ccStatus.textContent = "Connecting…";
+          askPlugin({ event: "ccConnect" });
+        });
+        document.getElementById("cc-disconnect").addEventListener("click", () => {
+          ccStatus.textContent = "Disconnecting…";
+          askPlugin({ event: "ccDisconnect" });
+        });
+        askPlugin({ event: "ccStatus" });
+
+        const ccSizeItem = document.getElementById("cc-size-item");
+        const ccSize = document.getElementById("cc-size");
+        const showTextSize = () => {
+          const v = ccSize.value != null && ccSize.value !== "" ? ccSize.value : 100;
+          ccSizeItem.setAttribute("label", `Text size: ${v}%`);
+        };
+        ccSize.addEventListener("input", showTextSize);
+        ccSize.addEventListener("change", showTextSize);
+        const ccIconItem = document.getElementById("cc-icon-item");
+        const ccIconSize = document.getElementById("cc-icon-size");
+        const showIconSize = () => {
+          const v = ccIconSize.value != null && ccIconSize.value !== "" ? ccIconSize.value : 100;
+          ccIconItem.setAttribute("label", `Icon size: ${v}%`);
+        };
+        ccIconSize.addEventListener("input", showIconSize);
+        ccIconSize.addEventListener("change", showIconSize);
+        const showSoundFiles = () => {
+          for (const select of document.querySelectorAll(".cc-sound")) {
+            document.getElementById(`cc-file-${select.dataset.kind}`).hidden = select.value !== "custom";
+          }
+        };
+        for (const select of document.querySelectorAll(".cc-sound")) {
+          select.addEventListener("change", showSoundFiles);
+          select.addEventListener("input", showSoundFiles);
+        }
+
         // "Reset colors": clear the four appearance settings so every face
         // falls back to the built-in look. The key repaints immediately;
         // reopen this window to see the pickers cleared.
@@ -548,6 +801,9 @@
           showInterval();
           showBadgeSecs();
           showProfilePath();
+          showTextSize();
+          showIconSize();
+          showSoundFiles();
           if (++tries >= 20) clearInterval(t);
         }, 250);
       });

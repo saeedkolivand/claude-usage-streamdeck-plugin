@@ -82,6 +82,21 @@
           "Image": "imgs/actions/meter/key"
         }
       ]
+    },
+    {
+      "Name": "Claude Code Alert",
+      "UUID": "com.saeedkolivand.claude-usage.alert",
+      "Icon": "imgs/actions/alert/icon",
+      "Tooltip": "Lights up when a Claude Code session asks for permission, asks a question or finishes its turn. Press to dismiss.",
+      "PropertyInspectorPath": "ui/inspector.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "imgs/actions/alert/key"
+        }
+      ]
     }
   ]
 }
