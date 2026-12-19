@@ -24,7 +24,7 @@
     }
   ],
   "Nodejs": {
-    "Version": "20",
+    "Version": "24",
     "Debug": "enabled"
   },
   "CodePath": "bin/plugin.js",
