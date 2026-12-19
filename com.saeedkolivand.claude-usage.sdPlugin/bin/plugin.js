@@ -2071,8 +2071,8 @@ var require_event_target = __commonJS({
        * @public
        */
       addEventListener(type, handler, options = {}) {
-        for (const listener of this.listeners(type)) {
-          if (!options[kForOnEventAttribute] && listener[kListener] === handler && !listener[kForOnEventAttribute]) {
+        for (const listener2 of this.listeners(type)) {
+          if (!options[kForOnEventAttribute] && listener2[kListener] === handler && !listener2[kForOnEventAttribute]) {
             return;
           }
         }
@@ -2129,9 +2129,9 @@ var require_event_target = __commonJS({
        * @public
        */
       removeEventListener(type, handler) {
-        for (const listener of this.listeners(type)) {
-          if (listener[kListener] === handler && !listener[kForOnEventAttribute]) {
-            this.removeListener(type, listener);
+        for (const listener2 of this.listeners(type)) {
+          if (listener2[kListener] === handler && !listener2[kForOnEventAttribute]) {
+            this.removeListener(type, listener2);
             break;
           }
         }
@@ -2144,11 +2144,11 @@ var require_event_target = __commonJS({
       EventTarget,
       MessageEvent
     };
-    function callListener(listener, thisArg, event) {
-      if (typeof listener === "object" && listener.handleEvent) {
-        listener.handleEvent.call(listener, event);
+    function callListener(listener2, thisArg, event) {
+      if (typeof listener2 === "object" && listener2.handleEvent) {
+        listener2.handleEvent.call(listener2, event);
       } else {
-        listener.call(thisArg, event);
+        listener2.call(thisArg, event);
       }
     }
   }
@@ -2766,15 +2766,15 @@ var require_websocket = __commonJS({
       Object.defineProperty(WebSocket2.prototype, `on${method}`, {
         enumerable: true,
         get() {
-          for (const listener of this.listeners(method)) {
-            if (listener[kForOnEventAttribute]) return listener[kListener];
+          for (const listener2 of this.listeners(method)) {
+            if (listener2[kForOnEventAttribute]) return listener2[kListener];
           }
           return null;
         },
         set(handler) {
-          for (const listener of this.listeners(method)) {
-            if (listener[kForOnEventAttribute]) {
-              this.removeListener(method, listener);
+          for (const listener2 of this.listeners(method)) {
+            if (listener2[kForOnEventAttribute]) {
+              this.removeListener(method, listener2);
               break;
             }
           }
@@ -3748,7 +3748,10 @@ var require_websocket_server = __commonJS({
 });
 
 // src/plugin.ts
-var import_node_fs5 = require("node:fs");
+var import_node_child_process2 = require("node:child_process");
+var import_node_fs6 = require("node:fs");
+var import_node_http = require("node:http");
+var import_node_path8 = require("node:path");
 
 // node_modules/@elgato/utils/dist/i18n/language.js
 var defaultLanguage = "en";
@@ -3782,8 +3785,8 @@ var EventEmitter = class {
    * @param options Event listener options.
    * @returns This instance with the {@link listener} added.
    */
-  addListener(eventName, listener, options = DEFAULT_OPTIONS) {
-    this.#add(eventName, listener, options, false);
+  addListener(eventName, listener2, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener2, options, false);
     return this;
   }
   /**
@@ -3793,8 +3796,8 @@ var EventEmitter = class {
    * @param options Event listener options.
    * @returns A disposable that removes the listener when disposed.
    */
-  disposableOn(eventName, listener, options = DEFAULT_OPTIONS) {
-    const newListener = this.#add(eventName, listener, options, false);
+  disposableOn(eventName, listener2, options = DEFAULT_OPTIONS) {
+    const newListener = this.#add(eventName, listener2, options, false);
     return deferredDisposable(() => {
       if (newListener) {
         this.#remove(eventName, newListener);
@@ -3828,9 +3831,9 @@ var EventEmitter = class {
    * @param listener Optional event listener to count.
    * @returns Number of event listeners.
    */
-  listenerCount(eventName, listener) {
+  listenerCount(eventName, listener2) {
     const listeners = this.events.get(eventName)?.listeners ?? [];
-    return listeners.filter(({ disposed, invoke }) => !disposed && (listener === void 0 || invoke === listener)).length;
+    return listeners.filter(({ disposed, invoke }) => !disposed && (listener2 === void 0 || invoke === listener2)).length;
   }
   /**
    * Gets the event listeners for the event named {@link eventName}.
@@ -3846,8 +3849,8 @@ var EventEmitter = class {
    * @param listener Event listener function.
    * @returns This instance with the event {@link listener} removed.
    */
-  off(eventName, listener) {
-    return this.removeListener(eventName, listener);
+  off(eventName, listener2) {
+    return this.removeListener(eventName, listener2);
   }
   /**
    * Adds the event {@link listener} for the event named {@link eventName}.
@@ -3856,8 +3859,8 @@ var EventEmitter = class {
    * @param options Event listener options.
    * @returns This instance with the event {@link listener} added.
    */
-  on(eventName, listener, options = DEFAULT_OPTIONS) {
-    return this.addListener(eventName, listener, options);
+  on(eventName, listener2, options = DEFAULT_OPTIONS) {
+    return this.addListener(eventName, listener2, options);
   }
   /**
    * Adds the **one-time** event {@link listener} for the event named {@link eventName}.
@@ -3866,8 +3869,8 @@ var EventEmitter = class {
    * @param options Event listener options.
    * @returns This instance with the event {@link listener} added.
    */
-  once(eventName, listener, options = DEFAULT_OPTIONS) {
-    this.#add(eventName, listener, { once: true, signal: options.signal }, false);
+  once(eventName, listener2, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener2, { once: true, signal: options.signal }, false);
     return this;
   }
   /**
@@ -3877,8 +3880,8 @@ var EventEmitter = class {
    * @param options Event listener options.
    * @returns This instance with the event {@link listener} prepended.
    */
-  prependListener(eventName, listener, options = DEFAULT_OPTIONS) {
-    this.#add(eventName, listener, options, true);
+  prependListener(eventName, listener2, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener2, options, true);
     return this;
   }
   /**
@@ -3888,8 +3891,8 @@ var EventEmitter = class {
    * @param options Event listener options.
    * @returns This instance with the event {@link listener} prepended.
    */
-  prependOnceListener(eventName, listener, options = DEFAULT_OPTIONS) {
-    this.#add(eventName, listener, { once: true, signal: options.signal }, true);
+  prependOnceListener(eventName, listener2, options = DEFAULT_OPTIONS) {
+    this.#add(eventName, listener2, { once: true, signal: options.signal }, true);
     return this;
   }
   /**
@@ -3903,8 +3906,8 @@ var EventEmitter = class {
       return this;
     }
     try {
-      for (const listener of [...event.listeners]) {
-        this.#dispose(eventName, listener);
+      for (const listener2 of [...event.listeners]) {
+        this.#dispose(eventName, listener2);
       }
     } finally {
       this.#cleanup(eventName);
@@ -3917,14 +3920,14 @@ var EventEmitter = class {
    * @param listener Event listener function.
    * @returns This instance with the event {@link listener} removed.
    */
-  removeListener(eventName, listener) {
+  removeListener(eventName, listener2) {
     const event = this.events.get(eventName);
     if (!event) {
       return this;
     }
     try {
       for (const currListener of [...event.listeners]) {
-        if (currListener.invoke === listener) {
+        if (currListener.invoke === listener2) {
           this.#dispose(eventName, currListener);
         }
       }
@@ -3945,20 +3948,20 @@ var EventEmitter = class {
    * @returns The registered listener; otherwise `undefined` when {@link EventListenerOptions.signal} is, or becomes, aborted
    * before registration.
    */
-  #add(eventName, listener, options, prepend) {
+  #add(eventName, listener2, options, prepend) {
     const { signal } = options;
     if (signal?.aborted) {
       return;
     }
     if (eventName !== "newListener") {
-      this.#emit("newListener", [eventName, listener]);
+      this.#emit("newListener", [eventName, listener2]);
     }
     if (signal?.aborted) {
       return;
     }
     const newListener = {
       disposed: false,
-      invoke: listener,
+      invoke: listener2,
       once: options.once,
       onAbort: void 0,
       signal
@@ -3994,9 +3997,9 @@ var EventEmitter = class {
     event.needsCleanup = false;
     const { listeners } = event;
     let write = 0;
-    for (const listener of listeners) {
-      if (!listener.disposed) {
-        listeners[write++] = listener;
+    for (const listener2 of listeners) {
+      if (!listener2.disposed) {
+        listeners[write++] = listener2;
       }
     }
     listeners.length = write;
@@ -4012,21 +4015,21 @@ var EventEmitter = class {
    * @param eventName Name of the event the listener is registered with.
    * @param listener Listener to dispose of.
    */
-  #dispose(eventName, listener) {
-    if (listener.disposed) {
+  #dispose(eventName, listener2) {
+    if (listener2.disposed) {
       return;
     }
-    listener.disposed = true;
+    listener2.disposed = true;
     const event = this.events.get(eventName);
     if (event) {
       event.needsCleanup = true;
     }
-    const { onAbort, signal } = listener;
+    const { onAbort, signal } = listener2;
     if (signal && onAbort) {
       signal.removeEventListener("abort", onAbort);
     }
     if (eventName !== "removeListener" && signal?.aborted !== true) {
-      this.#emit("removeListener", [eventName, listener.invoke]);
+      this.#emit("removeListener", [eventName, listener2.invoke]);
     }
   }
   /**
@@ -4042,19 +4045,19 @@ var EventEmitter = class {
     }
     let emitted = false;
     try {
-      for (const listener of [...event.listeners]) {
-        if (listener.disposed) {
+      for (const listener2 of [...event.listeners]) {
+        if (listener2.disposed) {
           continue;
         }
-        if (listener.signal?.aborted) {
-          this.#dispose(eventName, listener);
+        if (listener2.signal?.aborted) {
+          this.#dispose(eventName, listener2);
           continue;
         }
-        if (listener.once) {
-          this.#dispose(eventName, listener);
+        if (listener2.once) {
+          this.#dispose(eventName, listener2);
         }
         emitted = true;
-        const { invoke } = listener;
+        const { invoke } = listener2;
         invoke(...args);
       }
     } finally {
@@ -4067,9 +4070,9 @@ var EventEmitter = class {
    * @param eventName Name of the event the listener is registered with.
    * @param listener Listener to remove.
    */
-  #remove(eventName, listener) {
+  #remove(eventName, listener2) {
     try {
-      this.#dispose(eventName, listener);
+      this.#dispose(eventName, listener2);
     } finally {
       this.#cleanup(eventName);
     }
@@ -4139,8 +4142,8 @@ var I18nProvider = class {
    * @param listener Listener function to be called.
    * @returns Resource manager that, when disposed, removes the event listener.
    */
-  onLanguageChange(listener) {
-    return this.#events.disposableOn("languageChange", listener);
+  onLanguageChange(listener2) {
+    return this.#events.disposableOn("languageChange", listener2);
   }
   /**
    * Translates the specified {@link key}, as defined within the resources for the {@link language}.
@@ -4988,12 +4991,12 @@ var NEVER = Object.freeze({
 // @__NO_SIDE_EFFECTS__
 function $constructor(name, initializer2, params) {
   function init(inst, def) {
-    var _a4;
+    var _a5;
     Object.defineProperty(inst, "_zod", {
       value: inst._zod ?? {},
       enumerable: false
     });
-    (_a4 = inst._zod).traits ?? (_a4.traits = /* @__PURE__ */ new Set());
+    (_a5 = inst._zod).traits ?? (_a5.traits = /* @__PURE__ */ new Set());
     inst._zod.traits.add(name);
     initializer2(inst, def);
     for (const k in _.prototype) {
@@ -5008,10 +5011,10 @@ function $constructor(name, initializer2, params) {
   }
   Object.defineProperty(Definition, "name", { value: name });
   function _(def) {
-    var _a4;
+    var _a5;
     const inst = params?.Parent ? new Definition() : this;
     init(inst, def);
-    (_a4 = inst._zod).deferred ?? (_a4.deferred = []);
+    (_a5 = inst._zod).deferred ?? (_a5.deferred = []);
     for (const fn of inst._zod.deferred) {
       fn();
     }
@@ -5502,8 +5505,8 @@ function aborted(x, startIndex = 0) {
 }
 function prefixIssues(path5, issues) {
   return issues.map((iss) => {
-    var _a4;
-    (_a4 = iss).path ?? (_a4.path = []);
+    var _a5;
+    (_a5 = iss).path ?? (_a5.path = []);
     iss.path.unshift(path5);
     return iss;
   });
@@ -5642,7 +5645,7 @@ function treeifyError(error40, _mapper) {
   };
   const result = { errors: [] };
   const processError = (error41, path5 = []) => {
-    var _a4, _b;
+    var _a5, _b;
     for (const issue2 of error41.issues) {
       if (issue2.code === "invalid_union" && issue2.errors.length) {
         issue2.errors.map((issues) => processError({ issues }, issue2.path));
@@ -5663,7 +5666,7 @@ function treeifyError(error40, _mapper) {
           const terminal = i === fullpath.length - 1;
           if (typeof el === "string") {
             curr.properties ?? (curr.properties = {});
-            (_a4 = curr.properties)[el] ?? (_a4[el] = { errors: [] });
+            (_a5 = curr.properties)[el] ?? (_a5[el] = { errors: [] });
             curr = curr.properties[el];
           } else {
             curr.items ?? (curr.items = []);
@@ -5876,10 +5879,10 @@ var uppercase = /^[^a-z]*$/;
 
 // node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
-  var _a4;
+  var _a5;
   inst._zod ?? (inst._zod = {});
   inst._zod.def = def;
-  (_a4 = inst._zod).onattach ?? (_a4.onattach = []);
+  (_a5 = inst._zod).onattach ?? (_a5.onattach = []);
 });
 var numericOriginMap = {
   number: "number",
@@ -5945,8 +5948,8 @@ var $ZodCheckGreaterThan = /* @__PURE__ */ $constructor("$ZodCheckGreaterThan", 
 var $ZodCheckMultipleOf = /* @__PURE__ */ $constructor("$ZodCheckMultipleOf", (inst, def) => {
   $ZodCheck.init(inst, def);
   inst._zod.onattach.push((inst2) => {
-    var _a4;
-    (_a4 = inst2._zod.bag).multipleOf ?? (_a4.multipleOf = def.value);
+    var _a5;
+    (_a5 = inst2._zod.bag).multipleOf ?? (_a5.multipleOf = def.value);
   });
   inst._zod.check = (payload) => {
     if (typeof payload.value !== typeof def.value)
@@ -6072,9 +6075,9 @@ var $ZodCheckBigIntFormat = /* @__PURE__ */ $constructor("$ZodCheckBigIntFormat"
   };
 });
 var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, def) => {
-  var _a4;
+  var _a5;
   $ZodCheck.init(inst, def);
-  (_a4 = inst._zod.def).when ?? (_a4.when = (payload) => {
+  (_a5 = inst._zod.def).when ?? (_a5.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.size !== void 0;
   });
@@ -6099,9 +6102,9 @@ var $ZodCheckMaxSize = /* @__PURE__ */ $constructor("$ZodCheckMaxSize", (inst, d
   };
 });
 var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, def) => {
-  var _a4;
+  var _a5;
   $ZodCheck.init(inst, def);
-  (_a4 = inst._zod.def).when ?? (_a4.when = (payload) => {
+  (_a5 = inst._zod.def).when ?? (_a5.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.size !== void 0;
   });
@@ -6126,9 +6129,9 @@ var $ZodCheckMinSize = /* @__PURE__ */ $constructor("$ZodCheckMinSize", (inst, d
   };
 });
 var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (inst, def) => {
-  var _a4;
+  var _a5;
   $ZodCheck.init(inst, def);
-  (_a4 = inst._zod.def).when ?? (_a4.when = (payload) => {
+  (_a5 = inst._zod.def).when ?? (_a5.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.size !== void 0;
   });
@@ -6156,9 +6159,9 @@ var $ZodCheckSizeEquals = /* @__PURE__ */ $constructor("$ZodCheckSizeEquals", (i
   };
 });
 var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (inst, def) => {
-  var _a4;
+  var _a5;
   $ZodCheck.init(inst, def);
-  (_a4 = inst._zod.def).when ?? (_a4.when = (payload) => {
+  (_a5 = inst._zod.def).when ?? (_a5.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.length !== void 0;
   });
@@ -6185,9 +6188,9 @@ var $ZodCheckMaxLength = /* @__PURE__ */ $constructor("$ZodCheckMaxLength", (ins
   };
 });
 var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (inst, def) => {
-  var _a4;
+  var _a5;
   $ZodCheck.init(inst, def);
-  (_a4 = inst._zod.def).when ?? (_a4.when = (payload) => {
+  (_a5 = inst._zod.def).when ?? (_a5.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.length !== void 0;
   });
@@ -6214,9 +6217,9 @@ var $ZodCheckMinLength = /* @__PURE__ */ $constructor("$ZodCheckMinLength", (ins
   };
 });
 var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals", (inst, def) => {
-  var _a4;
+  var _a5;
   $ZodCheck.init(inst, def);
-  (_a4 = inst._zod.def).when ?? (_a4.when = (payload) => {
+  (_a5 = inst._zod.def).when ?? (_a5.when = (payload) => {
     const val = payload.value;
     return !nullish(val) && val.length !== void 0;
   });
@@ -6245,7 +6248,7 @@ var $ZodCheckLengthEquals = /* @__PURE__ */ $constructor("$ZodCheckLengthEquals"
   };
 });
 var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat", (inst, def) => {
-  var _a4, _b;
+  var _a5, _b;
   $ZodCheck.init(inst, def);
   inst._zod.onattach.push((inst2) => {
     const bag = inst2._zod.bag;
@@ -6256,7 +6259,7 @@ var $ZodCheckStringFormat = /* @__PURE__ */ $constructor("$ZodCheckStringFormat"
     }
   });
   if (def.pattern)
-    (_a4 = inst._zod).check ?? (_a4.check = (payload) => {
+    (_a5 = inst._zod).check ?? (_a5.check = (payload) => {
       def.pattern.lastIndex = 0;
       if (def.pattern.test(payload.value))
         return;
@@ -6457,7 +6460,7 @@ var version = {
 
 // node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
-  var _a4;
+  var _a5;
   inst ?? (inst = {});
   inst._zod.def = def;
   inst._zod.bag = inst._zod.bag || {};
@@ -6472,7 +6475,7 @@ var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
     }
   }
   if (checks.length === 0) {
-    (_a4 = inst._zod).deferred ?? (_a4.deferred = []);
+    (_a5 = inst._zod).deferred ?? (_a5.deferred = []);
     inst._zod.deferred?.push(() => {
       inst._zod.run = inst._zod.parse;
     });
@@ -13838,7 +13841,7 @@ var JSONSchemaGenerator = class {
     this.seen = /* @__PURE__ */ new Map();
   }
   process(schema, _params = { path: [], schemaPath: [] }) {
-    var _a4;
+    var _a5;
     const def = schema._zod.def;
     const formatMap = {
       guid: "uuid",
@@ -14300,7 +14303,7 @@ var JSONSchemaGenerator = class {
       delete result.schema.default;
     }
     if (this.io === "input" && result.schema._prefault)
-      (_a4 = result.schema).default ?? (_a4.default = result.schema._prefault);
+      (_a5 = result.schema).default ?? (_a5.default = result.schema._prefault);
     delete result.schema._prefault;
     const _result = this.seen.get(schema);
     return _result.schema;
@@ -16330,12 +16333,12 @@ var settings = {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that removes the listener.
    */
-  onDidReceiveGlobalSettings: (listener) => {
+  onDidReceiveGlobalSettings: (listener2) => {
     return connection.disposableOn("didReceiveGlobalSettings", (ev) => {
       if (!settings.useLegacySettingsBehavior && ev.id) {
         return;
       }
-      listener(new DidReceiveGlobalSettingsEvent(ev));
+      listener2(new DidReceiveGlobalSettingsEvent(ev));
     });
   },
   /**
@@ -16347,14 +16350,14 @@ var settings = {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that removes the listener.
    */
-  onDidReceiveSettings: (listener) => {
+  onDidReceiveSettings: (listener2) => {
     return connection.disposableOn("didReceiveSettings", (ev) => {
       if (!settings.useLegacySettingsBehavior && ev.id) {
         return;
       }
       const action2 = actionStore.getActionById(ev.context);
       if (action2) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   },
@@ -16428,11 +16431,11 @@ var UIController = class {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDidAppear(listener) {
+  onDidAppear(listener2) {
     return connection.disposableOn("propertyInspectorDidAppear", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2) {
-        listener(new ActionWithoutPayloadEvent(action2, ev));
+        listener2(new ActionWithoutPayloadEvent(action2, ev));
       }
     });
   }
@@ -16443,11 +16446,11 @@ var UIController = class {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDidDisappear(listener) {
+  onDidDisappear(listener2) {
     return connection.disposableOn("propertyInspectorDidDisappear", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2) {
-        listener(new ActionWithoutPayloadEvent(action2, ev));
+        listener2(new ActionWithoutPayloadEvent(action2, ev));
       }
     });
   }
@@ -16458,11 +16461,11 @@ var UIController = class {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onSendToPlugin(listener) {
+  onSendToPlugin(listener2) {
     return connection.disposableOn("sendToPlugin", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2) {
-        listener(new SendToPluginEvent(action2, ev));
+        listener2(new SendToPluginEvent(action2, ev));
       }
     });
   }
@@ -16686,13 +16689,13 @@ var ActionBase = class extends ActionContext {
   async #fetch(command, event) {
     const { resolve: resolve2, reject, promise: promise2 } = withResolvers();
     const timeoutId = setTimeout(() => {
-      listener.dispose();
+      listener2.dispose();
       reject("The request timed out");
     }, REQUEST_TIMEOUT);
-    const listener = connection.disposableOn(event, (ev) => {
+    const listener2 = connection.disposableOn(event, (ev) => {
       if (ev.context == this.id) {
         clearTimeout(timeoutId);
-        listener.dispose();
+        listener2.dispose();
         resolve2(ev);
       }
     });
@@ -17044,11 +17047,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDialDown(listener) {
+  onDialDown(listener2) {
     return connection.disposableOn("dialDown", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2?.isDial()) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17058,11 +17061,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDialRotate(listener) {
+  onDialRotate(listener2) {
     return connection.disposableOn("dialRotate", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2?.isDial()) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17072,11 +17075,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDialUp(listener) {
+  onDialUp(listener2) {
     return connection.disposableOn("dialUp", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2?.isDial()) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17085,14 +17088,14 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDidReceiveResources(listener) {
+  onDidReceiveResources(listener2) {
     return connection.disposableOn("didReceiveResources", (ev) => {
       if (ev.id !== void 0) {
         return;
       }
       const action2 = actionStore.getActionById(ev.context);
       if (action2) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17102,11 +17105,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onKeyDown(listener) {
+  onKeyDown(listener2) {
     return connection.disposableOn("keyDown", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2?.isKey()) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17116,11 +17119,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onKeyUp(listener) {
+  onKeyUp(listener2) {
     return connection.disposableOn("keyUp", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2?.isKey()) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17130,11 +17133,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onTitleParametersDidChange(listener) {
+  onTitleParametersDidChange(listener2) {
     return connection.disposableOn("titleParametersDidChange", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17144,11 +17147,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onTouchTap(listener) {
+  onTouchTap(listener2) {
     return connection.disposableOn("touchTap", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2?.isDial()) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17159,11 +17162,11 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onWillAppear(listener) {
+  onWillAppear(listener2) {
     return connection.disposableOn("willAppear", (ev) => {
       const action2 = actionStore.getActionById(ev.context);
       if (action2) {
-        listener(new ActionEvent(action2, ev));
+        listener2(new ActionEvent(action2, ev));
       }
     });
   }
@@ -17174,8 +17177,8 @@ var ActionService = class extends ReadOnlyActionStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onWillDisappear(listener) {
-    return connection.disposableOn("willDisappear", (ev) => listener(new ActionEvent(new ActionContext(ev), ev)));
+  onWillDisappear(listener2) {
+    return connection.disposableOn("willDisappear", (ev) => listener2(new ActionEvent(new ActionContext(ev), ev)));
   }
   /**
    * Registers the action with the Stream Deck, routing all events associated with the {@link SingletonAction.manifestId} to the specified {@link action}.
@@ -17198,8 +17201,8 @@ var ActionService = class extends ReadOnlyActionStore {
       throw new Error(`The action's manifestId was not found within the manifest: ${action2.manifestId}`);
     }
     const { manifestId } = action2;
-    const route = (fn, listener) => {
-      const boundedListener = listener?.bind(action2);
+    const route = (fn, listener2) => {
+      const boundedListener = listener2?.bind(action2);
       if (boundedListener === void 0) {
         return;
       }
@@ -17262,10 +17265,10 @@ var Device = class {
    * @param info Information about the device.
    * @param isConnected Determines whether the device is connected.
    */
-  constructor(id, info, isConnected) {
+  constructor(id, info, isConnected2) {
     this.id = id;
     this.#info = info;
-    this.#isConnected = isConnected;
+    this.#isConnected = isConnected2;
     connection.prependListener("deviceDidConnect", (ev) => {
       if (ev.device === this.id) {
         this.#info = ev.deviceInfo;
@@ -17348,25 +17351,25 @@ var DeviceService = class extends ReadOnlyDeviceStore {
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDeviceDidChange(listener) {
+  onDeviceDidChange(listener2) {
     requiresVersion(7, connection.version, "onDeviceDidChange");
-    return connection.disposableOn("deviceDidChange", (ev) => listener(new DeviceEvent(ev, this.getDeviceById(ev.device))));
+    return connection.disposableOn("deviceDidChange", (ev) => listener2(new DeviceEvent(ev, this.getDeviceById(ev.device))));
   }
   /**
    * Occurs when a Stream Deck device is connected. See also {@link DeviceService.onDeviceDidConnect}.
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDeviceDidConnect(listener) {
-    return connection.disposableOn("deviceDidConnect", (ev) => listener(new DeviceEvent(ev, this.getDeviceById(ev.device))));
+  onDeviceDidConnect(listener2) {
+    return connection.disposableOn("deviceDidConnect", (ev) => listener2(new DeviceEvent(ev, this.getDeviceById(ev.device))));
   }
   /**
    * Occurs when a Stream Deck device is disconnected. See also {@link DeviceService.onDeviceDidDisconnect}.
    * @param listener Function to be invoked when the event occurs.
    * @returns A disposable that, when disposed, removes the listener.
    */
-  onDeviceDidDisconnect(listener) {
-    return connection.disposableOn("deviceDidDisconnect", (ev) => listener(new DeviceEvent(ev, this.getDeviceById(ev.device))));
+  onDeviceDidDisconnect(listener2) {
+    return connection.disposableOn("deviceDidDisconnect", (ev) => listener2(new DeviceEvent(ev, this.getDeviceById(ev.device))));
   }
 };
 var deviceService = new DeviceService();
@@ -17424,18 +17427,18 @@ __export(system_exports, {
   onSystemDidWakeUp: () => onSystemDidWakeUp,
   openUrl: () => openUrl
 });
-function onApplicationDidLaunch(listener) {
-  return connection.disposableOn("applicationDidLaunch", (ev) => listener(new ApplicationEvent(ev)));
+function onApplicationDidLaunch(listener2) {
+  return connection.disposableOn("applicationDidLaunch", (ev) => listener2(new ApplicationEvent(ev)));
 }
-function onApplicationDidTerminate(listener) {
-  return connection.disposableOn("applicationDidTerminate", (ev) => listener(new ApplicationEvent(ev)));
+function onApplicationDidTerminate(listener2) {
+  return connection.disposableOn("applicationDidTerminate", (ev) => listener2(new ApplicationEvent(ev)));
 }
-function onDidReceiveDeepLink(listener) {
+function onDidReceiveDeepLink(listener2) {
   requiresVersion(6.5, connection.version, "Receiving deep-link messages");
-  return connection.disposableOn("didReceiveDeepLink", (ev) => listener(new DidReceiveDeepLinkEvent(ev)));
+  return connection.disposableOn("didReceiveDeepLink", (ev) => listener2(new DidReceiveDeepLinkEvent(ev)));
 }
-function onSystemDidWakeUp(listener) {
-  return connection.disposableOn("systemDidWakeUp", (ev) => listener(new Event(ev)));
+function onSystemDidWakeUp(listener2) {
+  return connection.disposableOn("systemDidWakeUp", (ev) => listener2(new Event(ev)));
 }
 function openUrl(url2) {
   return connection.send({
@@ -18646,6 +18649,556 @@ function svgInfobarSummary(opts) {
 </svg>`;
 }
 
+// src/claude-alerts.ts
+var import_node_fs5 = require("node:fs");
+var import_node_path7 = require("node:path");
+var EMPTY_ALERTS = { pending: [], done: null };
+var PENDING_MAX_MS = 2 * 60 * 60 * 1e3;
+var DONE_MS = 6e3;
+var ASK_TOOL = "AskUserQuestion";
+function fingerprint(tool, input) {
+  let hash = 2166136261;
+  for (const ch of `${tool}\0${JSON.stringify(input ?? null)}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return hash.toString(16);
+}
+function raise(state, session, agent, kind, name, tool, match, now) {
+  const at = state.pending.findIndex((a) => a.session === session && a.agent === agent);
+  const old = at >= 0 ? state.pending[at] : void 0;
+  const id = old && old.kind === kind && old.tool === tool && old.match === match ? old.id : `${kind}:${session}:${agent ?? ""}:${now}`;
+  const alert = { id, session, agent, kind, name, tool, match, at: now };
+  const pending = old ? state.pending.map((a, i) => i === at ? alert : a) : [...state.pending, alert];
+  return { ...state, pending };
+}
+function dropPending(state, session, match = () => true) {
+  return { ...state, pending: state.pending.filter((a) => a.session !== session || !match(a)) };
+}
+function dropDone(state, session) {
+  return state.done?.session === session ? { ...state, done: null } : state;
+}
+function applyHookEvent(state, ev, opts) {
+  const session = ev.session_id;
+  if (typeof session !== "string" || !session || opts.entrypoint?.startsWith("sdk-")) return state;
+  const tool = typeof ev.tool_name === "string" ? ev.tool_name : void 0;
+  const agent = typeof ev.agent_id === "string" && ev.agent_id ? ev.agent_id : void 0;
+  const ownAgent = (a) => a.agent === agent;
+  const { now, name } = opts;
+  state = pruneAlerts(state, now);
+  switch (ev.hook_event_name) {
+    case "PermissionRequest":
+      return raise(state, session, agent, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
+    case "PreToolUse":
+      return tool === ASK_TOOL ? raise(state, session, agent, "question", name, ASK_TOOL, void 0, now) : state;
+    case "Elicitation":
+      return raise(state, session, agent, "question", name, void 0, void 0, now);
+    case "ElicitationResult":
+      return dropPending(state, session, (a) => ownAgent(a) && a.kind === "question" && a.tool === void 0);
+    case "PostToolUse":
+    case "PostToolUseFailure": {
+      if (!tool) return state;
+      const done = fingerprint(tool, ev.tool_input);
+      return dropPending(state, session, (a) => ownAgent(a) && (a.tool === ASK_TOOL ? tool === ASK_TOOL : a.match === done));
+    }
+    case "SubagentStop":
+      return agent ? dropPending(state, session, ownAgent) : state;
+    case "UserPromptSubmit":
+      return dropDone(dropPending(state, session, ownAgent), session);
+    case "SessionEnd":
+    case "Interrupt":
+    case "StopFailure":
+      return dropDone(dropPending(state, session), session);
+    case "Stop":
+      return {
+        pending: dropPending(state, session, ownAgent).pending,
+        done: { id: `done:${session}:${now}`, session, kind: "done", name, at: now }
+      };
+    default:
+      return state;
+  }
+}
+function alertView(state, kinds, now) {
+  const pending = state.pending.filter((a) => kinds[a.kind] && now - a.at < PENDING_MAX_MS);
+  const done = state.done && kinds.done && now - state.done.at < DONE_MS ? state.done : null;
+  return { alert: done ?? pending[0] ?? null, count: pending.length };
+}
+function pruneAlerts(state, now) {
+  const pending = state.pending.filter((a) => now - a.at < PENDING_MAX_MS);
+  const done = state.done && now - state.done.at < DONE_MS ? state.done : null;
+  return pending.length === state.pending.length && done === state.done ? state : { pending, done };
+}
+function dismissById(state, id) {
+  if (state.done?.id === id) return { ...state, done: null };
+  const pending = state.pending.filter((a) => a.id !== id);
+  return pending.length === state.pending.length ? state : { ...state, pending };
+}
+function textScaleOf(v) {
+  const pct = Number(v);
+  if (v == null || v === "" || !Number.isFinite(pct)) return 1;
+  return Math.min(160, Math.max(60, pct)) / 100;
+}
+function iconScaleOf(v) {
+  const pct = Number(v);
+  if (v == null || v === "" || !Number.isFinite(pct)) return 1;
+  return Math.min(130, Math.max(40, pct)) / 100;
+}
+var wrapOf = (v) => v == null || v === "" || String(v) !== "false";
+var flagOf = (v, fallback) => v == null || v === "" ? fallback : String(v) !== "false";
+function alertKinds(s, defaultOn) {
+  return {
+    permission: flagOf(s.ccPermission, defaultOn),
+    question: flagOf(s.ccQuestion, defaultOn),
+    done: flagOf(s.ccDone, defaultOn)
+  };
+}
+function kindsForSurface(role, s) {
+  if (role === "meter" && !flagOf(s.ccShow, false)) return { permission: false, question: false, done: false };
+  return alertKinds(s, true);
+}
+function newAlerts(prev, next) {
+  const known = /* @__PURE__ */ new Set([...prev.pending.map((a) => a.id), prev.done?.id]);
+  return [...next.pending, ...next.done ? [next.done] : []].filter((a) => !known.has(a.id));
+}
+var SOUNDS = ["chime", "ping", "knock", "alarm", "bubble"];
+var SOUND_SETTING = {
+  permission: { choice: "ccSoundPermission", file: "ccSoundFilePermission", fallback: "knock" },
+  question: { choice: "ccSoundQuestion", file: "ccSoundFileQuestion", fallback: "chime" },
+  done: { choice: "ccSoundDone", file: "ccSoundFileDone", fallback: "ping" }
+};
+function soundChoice(globals2, kind) {
+  const raw = String(globals2[SOUND_SETTING[kind].choice] ?? "");
+  if (raw === "none" || raw === "custom" || SOUNDS.includes(raw)) return raw;
+  return SOUND_SETTING[kind].fallback;
+}
+var TONES = {
+  chime: [
+    { at: 0, dur: 0.45, from: 1318.5, decay: 6, gain: 0.5, overtone: 0.25 },
+    { at: 0.13, dur: 0.6, from: 1760, decay: 5, gain: 0.5, overtone: 0.25 }
+  ],
+  ping: [{ at: 0, dur: 0.7, from: 1568, decay: 7, gain: 0.7, overtone: 0.2 }],
+  knock: [
+    { at: 0, dur: 0.12, from: 190, to: 120, decay: 28, gain: 1 },
+    { at: 0.17, dur: 0.12, from: 190, to: 120, decay: 28, gain: 1 }
+  ],
+  alarm: [
+    { at: 0, dur: 0.1, from: 988, decay: 0, gain: 0.45, overtone: 0.3 },
+    { at: 0.16, dur: 0.1, from: 988, decay: 0, gain: 0.45, overtone: 0.3 },
+    { at: 0.32, dur: 0.1, from: 988, decay: 0, gain: 0.45, overtone: 0.3 }
+  ],
+  bubble: [
+    { at: 0, dur: 0.12, from: 420, to: 1250, decay: 4, gain: 0.6 },
+    { at: 0.15, dur: 0.12, from: 520, to: 1500, decay: 4, gain: 0.6 }
+  ]
+};
+function synthSound(name) {
+  const rate = 22050;
+  const tones = TONES[name];
+  const length = Math.ceil((Math.max(...tones.map((t) => t.at + t.dur)) + 0.05) * rate);
+  const mix = new Float64Array(length);
+  for (const t of tones) {
+    const n = Math.floor(t.dur * rate);
+    let phase = 0;
+    for (let i = 0; i < n; i++) {
+      const time3 = i / rate;
+      const freq = t.from + ((t.to ?? t.from) - t.from) * (i / n);
+      phase += 2 * Math.PI * freq / rate;
+      const attack = Math.min(1, time3 / 5e-3);
+      const release = Math.min(1, (t.dur - time3) / 0.01);
+      const env = attack * release * Math.exp(-t.decay * time3);
+      mix[Math.floor(t.at * rate) + i] += t.gain * env * (Math.sin(phase) + (t.overtone ?? 0) * Math.sin(2 * phase));
+    }
+  }
+  const peak = Math.max(...mix.map(Math.abs)) || 1;
+  const data = Buffer.alloc(length * 2);
+  mix.forEach((v, i) => data.writeInt16LE(Math.round(v / peak * 0.6 * 32767), i * 2));
+  const head = Buffer.alloc(44);
+  head.write("RIFF", 0, "ascii");
+  head.writeUInt32LE(36 + data.length, 4);
+  head.write("WAVE", 8, "ascii");
+  head.write("fmt ", 12, "ascii");
+  head.writeUInt32LE(16, 16);
+  head.writeUInt16LE(1, 20);
+  head.writeUInt16LE(1, 22);
+  head.writeUInt32LE(rate, 24);
+  head.writeUInt32LE(rate * 2, 28);
+  head.writeUInt16LE(2, 32);
+  head.writeUInt16LE(16, 34);
+  head.write("data", 36, "ascii");
+  head.writeUInt32LE(data.length, 40);
+  return Buffer.concat([head, data]);
+}
+function paintStep(prev, view) {
+  if (!view.alert) return "none";
+  if (prev?.shownId !== view.alert.id) return "entrance";
+  if (view.count > prev.count) return "pulse";
+  return view.count < prev.count ? "recount" : "still";
+}
+var FALLBACK_NAME = "Claude Code";
+var folded = (path5) => process.platform === "win32" ? path5.toLowerCase() : path5;
+function isTranscript(path5, roots, session) {
+  if (typeof path5 !== "string" || typeof session !== "string" || !session) return false;
+  if ((0, import_node_path7.basename)(path5) !== `${session}.jsonl` || path5.startsWith("\\\\") || path5.startsWith("//")) return false;
+  try {
+    const real = (0, import_node_fs5.realpathSync)(path5);
+    if (!(0, import_node_fs5.statSync)(real).isFile()) return false;
+    return roots.some((root) => {
+      try {
+        return folded(real).startsWith(folded((0, import_node_fs5.realpathSync)(root)) + import_node_path7.sep);
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
+}
+function sessionName(transcriptPath, cwd2, roots, session) {
+  let custom2;
+  let ai;
+  try {
+    const lines = isTranscript(transcriptPath, roots, session) ? (0, import_node_fs5.readFileSync)(transcriptPath, "utf8").split("\n") : [];
+    for (let i = lines.length - 1; i >= 0 && !custom2; i--) {
+      if (!lines[i].includes('-title"')) continue;
+      try {
+        const row = JSON.parse(lines[i]);
+        if (row.type === "custom-title" && typeof row.customTitle === "string") custom2 = row.customTitle;
+        else if (row.type === "ai-title" && typeof row.aiTitle === "string" && !ai) ai = row.aiTitle;
+      } catch {
+      }
+    }
+  } catch {
+  }
+  const title = (custom2 || ai || "").trim();
+  if (title) return { name: title, titled: true };
+  const folder = (typeof cwd2 === "string" ? cwd2 : "").split(/[\\/]/).filter(Boolean).pop();
+  return { name: folder || FALLBACK_NAME, titled: false };
+}
+var ALERT_PORT = 47821;
+var ALERT_PATH = "/claude-code-alerts";
+var ALERT_URL = `http://127.0.0.1:${ALERT_PORT}${ALERT_PATH}`;
+var HOOK_EVENTS = [
+  { event: "PermissionRequest" },
+  { event: "PreToolUse", matcher: ASK_TOOL },
+  { event: "Elicitation" },
+  { event: "ElicitationResult" },
+  { event: "PostToolUse" },
+  { event: "PostToolUseFailure" },
+  { event: "UserPromptSubmit" },
+  { event: "Stop" },
+  { event: "StopFailure" },
+  { event: "Interrupt" },
+  { event: "SubagentStop" },
+  { event: "SessionEnd" }
+];
+function alertHookEntry() {
+  return {
+    type: "http",
+    url: ALERT_URL,
+    timeout: 2,
+    headers: { "X-Claude-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT" },
+    allowedEnvVars: ["CLAUDE_CODE_ENTRYPOINT"]
+  };
+}
+var isOurs = (hook) => hook?.url === ALERT_URL;
+function withoutAlertHooks(settings2) {
+  const hooks = settings2?.hooks;
+  if (!hooks || typeof hooks !== "object") return settings2;
+  const kept = {};
+  let removed = false;
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) {
+      kept[event] = groups;
+      continue;
+    }
+    const left = groups.flatMap((g) => {
+      if (!Array.isArray(g?.hooks) || !g.hooks.some(isOurs)) return [g];
+      removed = true;
+      const rest2 = g.hooks.filter((h) => !isOurs(h));
+      return rest2.length ? [{ ...g, hooks: rest2 }] : [];
+    });
+    if (left.length || !groups.length) kept[event] = left;
+  }
+  if (!removed) return settings2;
+  const { hooks: _dropped, ...rest } = settings2;
+  return Object.keys(kept).length ? { ...rest, hooks: kept } : rest;
+}
+function withAlertHooks(settings2) {
+  const base = withoutAlertHooks(settings2 ?? {});
+  const hooks = { ...base.hooks ?? {} };
+  for (const { event, matcher } of HOOK_EVENTS) {
+    const group = matcher ? { matcher, hooks: [alertHookEntry()] } : { hooks: [alertHookEntry()] };
+    hooks[event] = [...Array.isArray(hooks[event]) ? hooks[event] : [], group];
+  }
+  return { ...base, hooks };
+}
+function matcherCovers(pattern, tool) {
+  if (pattern == null || pattern === "" || pattern === "*") return true;
+  try {
+    return new RegExp(`^(?:${String(pattern)})$`).test(tool);
+  } catch {
+    return false;
+  }
+}
+function hasAlertHooks(settings2) {
+  return HOOK_EVENTS.every(({ event, matcher }) => {
+    const groups = settings2?.hooks?.[event];
+    return Array.isArray(groups) && groups.some((g) => (!matcher || matcherCovers(g?.matcher, matcher)) && Array.isArray(g?.hooks) && g.hooks.some(isOurs));
+  });
+}
+function readSettings(path5) {
+  let text;
+  try {
+    text = (0, import_node_fs5.readFileSync)(path5, "utf8");
+  } catch (e) {
+    if (e?.code === "ENOENT") return { ok: true, settings: {}, existed: false, text: "" };
+    return { ok: false, error: `${path5}: ${e?.message || "unreadable"}` };
+  }
+  try {
+    const settings2 = JSON.parse(text);
+    if (!settings2 || typeof settings2 !== "object" || Array.isArray(settings2)) throw new Error();
+    return { ok: true, settings: settings2, existed: true, text };
+  } catch {
+    return { ok: false, error: `${path5} is not valid JSON; left untouched` };
+  }
+}
+function keepBackup(backup, text) {
+  try {
+    JSON.parse((0, import_node_fs5.readFileSync)(backup, "utf8"));
+    return;
+  } catch {
+  }
+  const tmp = `${backup}.tmp`;
+  (0, import_node_fs5.writeFileSync)(tmp, text, { mode: 384 });
+  (0, import_node_fs5.chmodSync)(tmp, 384);
+  (0, import_node_fs5.renameSync)(tmp, backup);
+}
+function setAlertHooks(path5, on) {
+  const read = readSettings(path5);
+  if (!read.ok) return { ok: false, error: read.error };
+  const next = on ? withAlertHooks(read.settings) : withoutAlertHooks(read.settings);
+  if (next === read.settings) return { ok: true };
+  try {
+    const mode = read.existed ? (0, import_node_fs5.statSync)(path5).mode & 511 : 384;
+    if (read.existed) keepBackup(`${path5}.claude-usage-backup`, read.text);
+    (0, import_node_fs5.mkdirSync)((0, import_node_path7.dirname)(path5), { recursive: true });
+    const tmp = `${path5}.claude-usage-tmp`;
+    (0, import_node_fs5.writeFileSync)(tmp, JSON.stringify(next, null, 2) + "\n", { mode });
+    (0, import_node_fs5.chmodSync)(tmp, mode);
+    if (read.existed && (0, import_node_fs5.readFileSync)(path5, "utf8") !== read.text) {
+      (0, import_node_fs5.rmSync)(tmp, { force: true });
+      return { ok: false, error: `${(0, import_node_path7.basename)(path5)} changed while it was being updated; try again` };
+    }
+    (0, import_node_fs5.renameSync)(tmp, path5);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: `${(0, import_node_path7.basename)(path5)}: ${e?.message || "write failed"}` };
+  }
+}
+function isConnected(settingsFile) {
+  const read = readSettings(settingsFile);
+  return read.ok && hasAlertHooks(read.settings);
+}
+var connectedFolders = (dirs) => dirs.filter((dir) => isConnected((0, import_node_path7.join)(dir, "settings.json")));
+function savedFolders(globals2) {
+  const list = globals2?.ccFolders;
+  return Array.isArray(list) ? list.filter((dir) => typeof dir === "string" && dir.trim() !== "") : [];
+}
+function alertStatusText(o) {
+  const state = o.listen === "busy" ? `Port ${ALERT_PORT} is in use by another program` : !o.profiles ? "No Claude Code profile found" : !o.connected ? "Not connected" : o.listen === "starting" ? "Connecting\u2026" : o.connected === o.profiles ? "Connected" : `Connected in ${o.connected} of ${o.profiles} profiles`;
+  return [o.error, state].filter(Boolean).join(" \xB7 ");
+}
+var KIND_LOOK = {
+  permission: { word: "PERMISSION", color: "#facc15", deep: "#3a2f05", ink: "#1f1900" },
+  question: { word: "QUESTION", color: "#f97316", deep: "#3b1a06", ink: "#220d02" },
+  done: { word: "DONE", color: "#22c55e", deep: "#0b2e18", ink: "#06180c" }
+};
+var ENTRANCES = ["slide", "strobe", "sweep", "marquee"];
+var entranceOf = (v) => ENTRANCES.includes(v) ? v : "slide";
+var ENTRANCE_FRAMES = 20;
+var FRAME_MS = 125;
+var BADGE_PULSE = [1.45, 1.2, 1.5, 1.15, 1];
+var DARK = "#0f1216";
+var FONT = 'font-family="Arial, Helvetica, sans-serif"';
+var SLIDE = [1, 0.65, 0.3, 0.04, -0.035, 0.013, 0];
+var BOX = {
+  infobar: { w: 232, h: 50, border: 2, radius: 5, dotGap: 9, dotR: 2 },
+  key: { w: 144, h: 144, border: 4, radius: 18, dotGap: 12, dotR: 3 }
+};
+function fitText(text, avail, max, min, spacing = 0) {
+  const width = (t, size2) => textWidthEm(t) * size2 * 1.08 + spacing * t.length;
+  let size = max;
+  while (size > min && width(text, size) > avail) size -= 1;
+  if (width(text, size) <= avail) return { text, size };
+  let shown = text;
+  while (shown.length > 1 && width(shown + "\u2026", size) > avail) shown = shown.slice(0, -1);
+  return { text: shown + "\u2026", size };
+}
+function wrapText(text, avail, size, maxLines, spacing = 0) {
+  const width = (t) => textWidthEm(t) * size * 1.08 + spacing * t.length;
+  const lines = [];
+  let cur = "";
+  for (const raw of text.trim().split(/\s+/)) {
+    if (lines.length > maxLines) break;
+    let word = raw;
+    if (cur && width(`${cur} ${word}`) <= avail) {
+      cur = `${cur} ${word}`;
+      continue;
+    }
+    if (cur) lines.push(cur);
+    while (word.length > 1 && lines.length <= maxLines && width(word) > avail) {
+      let used = 0;
+      let cut = 0;
+      for (const ch of word) {
+        const w = width(ch);
+        if (cut > 0 && used + w > avail) break;
+        used += w;
+        cut += ch.length;
+      }
+      lines.push(word.slice(0, cut));
+      word = word.slice(cut);
+    }
+    cur = word;
+  }
+  if (cur) lines.push(cur);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  let last = kept[maxLines - 1];
+  while (last.length > 1 && width(last + "\u2026") > avail) last = last.slice(0, -1);
+  kept[maxLines - 1] = last.trimEnd() + "\u2026";
+  return kept;
+}
+function textBlock(o) {
+  const word = fitText(o.word, o.avail, Math.round(o.wordBase * o.scale), 8, 1.5);
+  const nameSize = Math.round(o.nameBase * o.scale);
+  const lineH = Math.round(nameSize * 1.1);
+  const gap = 1;
+  const room = Math.max(1, Math.floor((o.bottom - o.top - word.size - gap) / lineH));
+  const lines = wrapText(o.name, o.avail, nameSize, o.wrap ? room : 1);
+  const height = word.size + gap + lines.length * lineH;
+  const start = o.align === "top" ? o.top : o.top + Math.max(0, (o.bottom - o.top - height) / 2);
+  return {
+    word,
+    nameSize,
+    wordY: Math.round(start + word.size * 0.82),
+    lines: lines.map((text, i) => ({ text, y: Math.round(start + word.size + gap + i * lineH + nameSize * 0.85) }))
+  };
+}
+function glyph(kind, cx, cy, r, fill, ink) {
+  if (kind === "permission") {
+    const top = cy - r * 0.98;
+    const base = cy + r * 0.82;
+    const half = r * 1.08;
+    return `<g data-glyph="triangle"><path d="M ${cx} ${top.toFixed(1)} L ${(cx + half).toFixed(1)} ${base.toFixed(1)} L ${(cx - half).toFixed(1)} ${base.toFixed(1)} Z" fill="${fill}" stroke="${fill}" stroke-width="${(r * 0.28).toFixed(1)}" stroke-linejoin="round"/><rect x="${(cx - r * 0.1).toFixed(1)}" y="${(cy - r * 0.38).toFixed(1)}" width="${(r * 0.2).toFixed(1)}" height="${(r * 0.66).toFixed(1)}" rx="${(r * 0.1).toFixed(1)}" fill="${ink}"/><circle cx="${cx}" cy="${(cy + r * 0.5).toFixed(1)}" r="${(r * 0.12).toFixed(1)}" fill="${ink}"/></g>`;
+  }
+  const disc = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
+  if (kind === "done") {
+    const s = r / 17;
+    return disc + `<path d="M ${cx - 8 * s} ${cy + 1 * s} L ${cx - 2 * s} ${cy + 7 * s} L ${cx + 9 * s} ${cy - 6 * s}" fill="none" stroke="${ink}" stroke-width="${4 * s}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  return disc + `<text x="${cx}" y="${cy + r * 0.42}" text-anchor="middle" ${FONT} font-size="${Math.round(r * 1.35)}" font-weight="800" fill="${ink}">?</text>`;
+}
+function badge(count, cx, cy, r, scale, fill, ink) {
+  if (count <= 0) return "";
+  const size = Math.round(r * (count > 9 ? 1 : 1.2));
+  return `<g transform="translate(${cx} ${cy}) scale(${scale})"><circle r="${r}" fill="${fill}"/><text y="${(size * 0.36).toFixed(1)}" text-anchor="middle" ${FONT} font-size="${size}" font-weight="800" fill="${ink}">${Math.min(count, 99)}</text></g>`;
+}
+function colors(o) {
+  const look = KIND_LOOK[o.kind];
+  return {
+    word: o.inverted ? look.ink : look.color,
+    text: o.inverted ? look.ink : "#e5e7eb",
+    fill: o.inverted ? look.ink : look.color,
+    ink: o.inverted ? look.color : look.ink
+  };
+}
+function textMarkup(block, x, anchor, c) {
+  return `<text x="${x}" y="${block.wordY}"${anchor} ${FONT} font-size="${block.word.size}" font-weight="800" letter-spacing="1.5" fill="${c.word}">${esc2(block.word.text)}</text>` + block.lines.map((l) => `<text x="${x}" y="${l.y}"${anchor} ${FONT} font-size="${block.nameSize}" font-weight="700" fill="${c.text}">${esc2(l.text)}</text>`).join("");
+}
+function infobarContent(o) {
+  const c = colors(o);
+  const right = o.count > 0 ? 196 : 224;
+  const block = textBlock({
+    word: KIND_LOOK[o.kind].word,
+    name: o.name,
+    scale: o.scale,
+    wrap: o.wrap,
+    avail: right - 50,
+    top: 3,
+    bottom: 48,
+    wordBase: 14,
+    nameBase: 12,
+    align: "center"
+  });
+  return `<g transform="translate(${o.dx} 0)">` + glyph(o.kind, 25, 25, 17, c.fill, c.ink) + textMarkup(block, 50, "", c) + badge(o.count, 213, 25, 13, o.badgeScale, c.fill, c.ink) + `</g>`;
+}
+function keyContent(o) {
+  const c = colors(o);
+  const r = Math.round(22 * o.iconScale);
+  const cy = 16 + r;
+  const block = textBlock({
+    word: KIND_LOOK[o.kind].word,
+    name: o.name,
+    scale: o.scale,
+    wrap: o.wrap,
+    avail: 130,
+    top: cy + r + 4,
+    bottom: 140,
+    wordBase: 18,
+    nameBase: 14,
+    align: "top"
+  });
+  return `<g transform="translate(${o.dx} 0)">` + glyph(o.kind, 72, cy, r, c.fill, c.ink) + textMarkup(block, 72, ' text-anchor="middle"', c) + badge(o.count, 120, 24, 17, o.badgeScale, c.fill, c.ink) + `</g>`;
+}
+function marqueeDots(surface, color2, phase) {
+  const { w, h, dotGap, dotR } = BOX[surface];
+  const inset = dotR + 1;
+  const pts = [];
+  for (let x = inset; x <= w - inset; x += dotGap) pts.push([x, inset], [x, h - inset]);
+  for (let y = inset + dotGap; y <= h - inset - dotGap; y += dotGap) pts.push([inset, y], [w - inset, y]);
+  return pts.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${dotR}" fill="${color2}" opacity="${(i + phase) % 2 ? 1 : 0.18}"/>`).join("");
+}
+function alertFrame(o) {
+  const { w, h, border, radius } = BOX[o.surface];
+  const look = KIND_LOOK[o.kind];
+  const content = o.surface === "infobar" ? infobarContent : keyContent;
+  const base = {
+    kind: o.kind,
+    name: o.name,
+    count: o.count,
+    inverted: false,
+    dx: 0,
+    badgeScale: o.badgeScale ?? 1,
+    scale: o.textScale ?? 1,
+    iconScale: o.iconScale ?? 1,
+    wrap: o.wrap ?? true
+  };
+  const rect = (fill, extra = "") => `<rect width="${w}" height="${h}" fill="${fill}"${extra}/>`;
+  const edge = `<rect x="${border / 2}" y="${border / 2}" width="${w - border}" height="${h - border}" rx="${radius}" fill="none" stroke="${look.color}" stroke-width="${border}"/>`;
+  const svg = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${inner}</svg>`;
+  const still = () => svg(rect(DARK) + edge + content(base));
+  const f = o.frame;
+  if (f == null) return still();
+  if (o.entrance === "strobe") {
+    return f < 14 && Math.floor(f / 2) % 2 === 0 ? svg(rect(look.color) + content({ ...base, inverted: true })) : still();
+  }
+  if (o.entrance === "sweep") {
+    const band = w * 0.4;
+    const x = -band + f % 10 * ((w + band) / 9);
+    const grad = `<defs><linearGradient id="sweep" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${look.color}" stop-opacity="0"/><stop offset="0.5" stop-color="${look.color}" stop-opacity="0.95"/><stop offset="1" stop-color="${look.color}" stop-opacity="0"/></linearGradient></defs>`;
+    return svg(grad + rect(look.deep) + `<rect x="${x.toFixed(1)}" y="0" width="${band}" height="${h}" fill="url(#sweep)"/>` + edge + content(base));
+  }
+  if (o.entrance === "marquee") {
+    return svg(rect(f % 4 < 2 ? look.deep : DARK) + marqueeDots(o.surface, look.color, f) + content(base));
+  }
+  if (f < SLIDE.length) return svg(rect(DARK) + content({ ...base, dx: Math.round(SLIDE[f] * w) }));
+  const t = (f - SLIDE.length) / (ENTRANCE_FRAMES - SLIDE.length);
+  const glow = Math.abs(Math.sin(t * Math.PI * 3));
+  return svg(rect(look.deep) + rect(look.color, ` opacity="${(glow * 0.85).toFixed(2)}"`) + edge + content({ ...base, inverted: glow > 0.55 }));
+}
+function alertIdleFrame(connected, image) {
+  if (!connected) return svgBadge({ label: "Not connected", labelCol: "#f59e0b", image });
+  const ok = `<g data-ok="1"><circle cx="106" cy="104" r="21" fill="#22c55e" stroke="#0f1216" stroke-width="4"/><path d="M 96 104 L 103 111 L 117 97" fill="none" stroke="#0f1216" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  return svgBadge({ image }).replace("</svg>", ok + "</svg>");
+}
+
 // src/plugin.ts
 function hexOf(v) {
   const t = (v || "").trim();
@@ -18708,12 +19261,12 @@ function badgeImage(path5) {
   const mime = MIME[ext];
   if (!mime) return void 0;
   try {
-    const st = (0, import_node_fs5.statSync)(file2);
+    const st = (0, import_node_fs6.statSync)(file2);
     if (st.size > MAX_BADGE_BYTES) return void 0;
     const key = `${st.mtimeMs}:${st.size}`;
     const hit = badgeCache.get(file2);
     if (hit?.key === key) return hit.uri;
-    const uri = `data:${mime};base64,${(0, import_node_fs5.readFileSync)(file2).toString("base64")}`;
+    const uri = `data:${mime};base64,${(0, import_node_fs6.readFileSync)(file2).toString("base64")}`;
     if (badgeCache.size >= MAX_BADGE_CACHE) badgeCache.clear();
     badgeCache.set(file2, { key, uri });
     return uri;
@@ -18751,7 +19304,326 @@ function profileFor(s) {
   const extra = (s.profilePath || "").trim();
   return resolveProfile(s.profile, extra ? [extra] : []);
 }
+var ALERT_ACTION = "com.saeedkolivand.claude-usage.alert";
+var MAX_HOOK_BODY = 16 * 1024 * 1024;
+var RAISING_EVENTS = /* @__PURE__ */ new Set(["PermissionRequest", "PreToolUse", "Elicitation", "Stop"]);
+var PREVIEW_NAME = "Fix the flaky login test in CI";
+var PREVIEW_MS = ENTRANCE_FRAMES * FRAME_MS + 2500;
+var KINDS = ["permission", "question", "done"];
+var alerts = EMPTY_ALERTS;
+var listener = null;
+var listenState = "off";
+var hookError = "";
+var globals = null;
+var latest = /* @__PURE__ */ new Map();
+var sessionNames = /* @__PURE__ */ new Map();
+var painted = /* @__PURE__ */ new Map();
+var previews = /* @__PURE__ */ new Map();
+var soundFiles = /* @__PURE__ */ new Map();
+var customFolders = () => {
+  const onScreen = [...latest.values()].map((s) => (s.profilePath || "").trim()).filter(Boolean);
+  return [.../* @__PURE__ */ new Set([...onScreen, ...savedFolders(globals)])];
+};
+var profileDirs = () => discoverProfiles(customFolders()).map((p) => p.configDir);
+var publishStatus = () => dist_default.ui.sendToPropertyInspector({ event: "ccStatus", text: alertStatus() });
+function showSurface(act) {
+  forgetVisible(act.id);
+  visible.add(act);
+}
+function forgetVisible(id) {
+  for (const known of visible) if (known.id === id) visible.delete(known);
+}
+var settingsFiles = () => profileDirs().map((dir) => (0, import_node_path8.join)(dir, "settings.json"));
+var connectedFiles = () => settingsFiles().filter(isConnected);
+function saveConnectedFolders() {
+  const ccFolders = connectedFolders(customFolders());
+  dist_default.settings.getGlobalSettings().then((current) => {
+    const next = { ...current, ccFolders };
+    globals = next;
+    return dist_default.settings.setGlobalSettings(next);
+  }).catch(() => {
+  });
+}
+function syncListener() {
+  const want = connectedFiles().length > 0;
+  if (want && !listener) startListener();
+  if (want) return;
+  listener?.close();
+  listener = null;
+  if (listenState === "off" && alerts === EMPTY_ALERTS) return;
+  listenState = "off";
+  alerts = EMPTY_ALERTS;
+  repaintAlerts(true);
+}
+function startListener() {
+  const server = (0, import_node_http.createServer)((req, res) => {
+    if (req.method !== "POST" || req.url !== ALERT_PATH) {
+      res.writeHead(404).end();
+      return;
+    }
+    if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) {
+      req.resume();
+      res.writeHead(415).end();
+      return;
+    }
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size <= MAX_HOOK_BODY) chunks.push(chunk);
+    });
+    req.on("error", () => {
+    });
+    req.on("end", () => {
+      res.writeHead(200, { "content-type": "application/json" }).end("{}");
+      if (size > MAX_HOOK_BODY || listener !== server) return;
+      try {
+        onHookEvent(JSON.parse(Buffer.concat(chunks).toString("utf8")), String(req.headers["x-claude-entrypoint"] ?? ""));
+      } catch {
+      }
+    });
+  });
+  server.on("error", () => {
+    if (listener !== server) return;
+    listener = null;
+    listenState = "busy";
+    repaintAlerts(true);
+    publishStatus();
+  });
+  listenState = "starting";
+  server.listen(ALERT_PORT, "127.0.0.1", () => {
+    if (listener !== server) return;
+    listenState = "on";
+    repaintAlerts(true);
+    publishStatus();
+  });
+  listener = server;
+}
+function onHookEvent(ev, entrypoint) {
+  const session = ev?.session_id;
+  if (typeof session !== "string" || entrypoint.startsWith("sdk-")) return;
+  let known = sessionNames.get(session);
+  if (RAISING_EVENTS.has(String(ev.hook_event_name)) && !known?.titled) {
+    known = sessionName(ev.transcript_path, ev.cwd, profileDirs().map((dir) => (0, import_node_path8.join)(dir, "projects")), session);
+    sessionNames.set(session, known);
+  }
+  if (ev.hook_event_name === "SessionEnd") sessionNames.delete(session);
+  const before = alerts;
+  alerts = applyHookEvent(alerts, ev, { now: Date.now(), name: known?.name ?? "Claude Code", entrypoint });
+  for (const fresh of newAlerts(before, alerts)) playKindSound(fresh.kind);
+  if (ev.hook_event_name === "Stop") setTimeout(() => repaintAlerts(), DONE_MS + 50);
+  repaintAlerts();
+}
+function builtInSound(name) {
+  const known = soundFiles.get(name);
+  if (known) return known;
+  try {
+    const dir = (0, import_node_path8.join)(dataDir(), "sounds");
+    (0, import_node_fs6.mkdirSync)(dir, { recursive: true });
+    const file2 = (0, import_node_path8.join)(dir, `${name}.wav`);
+    (0, import_node_fs6.writeFileSync)(file2, synthSound(name));
+    soundFiles.set(name, file2);
+    return file2;
+  } catch {
+    return "";
+  }
+}
+function playKindSound(kind, picked) {
+  if (picked == null && globals === null) return;
+  const saved = globals ?? {};
+  const choice = soundChoice(picked == null ? saved : { [SOUND_SETTING[kind].choice]: picked }, kind);
+  const file2 = choice === "custom" ? String(saved[SOUND_SETTING[kind].file] ?? "").trim() : choice === "none" ? "" : builtInSound(choice);
+  if (!file2) return;
+  try {
+    const child = process.platform === "win32" ? (0, import_node_child_process2.spawn)(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", "(New-Object Media.SoundPlayer $env:CLAUDE_USAGE_SOUND).PlaySync()"],
+      { env: { ...process.env, CLAUDE_USAGE_SOUND: file2 }, windowsHide: true, stdio: "ignore" }
+    ) : (0, import_node_child_process2.spawn)("afplay", [file2], { stdio: "ignore" });
+    child.on("error", () => {
+    });
+  } catch {
+  }
+}
+function surfaceOf(act) {
+  if (act.isNeoInfobar?.()) return { surface: "infobar", role: "infobar" };
+  if (act.manifestId === ALERT_ACTION) return { surface: "key", role: "alert" };
+  if (typeof act.setFeedback === "function") return null;
+  return { surface: "key", role: "meter" };
+}
+function viewFor(act, s) {
+  const surf = surfaceOf(act);
+  const preview = previews.get(act.id);
+  if (!surf) return { surf, view: { alert: null, count: 0 } };
+  if (preview) return { surf, view: { alert: preview.alert, count: 2 } };
+  return { surf, view: alertView(alerts, kindsForSurface(surf.role, s), Date.now()) };
+}
+function repaintAlerts(all = false) {
+  for (const act of visible) {
+    const s = latest.get(act.id);
+    if (!s) continue;
+    const { view } = viewFor(act, s);
+    const step = paintStep(painted.get(act.id), view);
+    const idleKey = act.manifestId === ALERT_ACTION;
+    if (!all && (step === "still" || step === "none" && !painted.has(act.id) && !idleKey)) continue;
+    draw(act, s).catch(() => {
+    });
+  }
+}
+function pushFrame(act, surface, svg) {
+  const uri = toDataUri(svg);
+  const sent = surface === "infobar" ? act.setFeedback({ canvas: uri }) : act.setImage(uri);
+  sent?.catch?.(() => {
+  });
+}
+function paintAlert(act, s) {
+  const { surf, view } = viewFor(act, s);
+  const prev = painted.get(act.id);
+  const step = paintStep(prev, view);
+  if (!surf || !view.alert || step === "none") {
+    if (prev?.timer) clearTimeout(prev.timer);
+    painted.delete(act.id);
+    return false;
+  }
+  if (prev?.timer && step !== "entrance") return true;
+  if (prev?.timer) clearTimeout(prev.timer);
+  const alert = view.alert;
+  const frame = (f, badgeScale) => alertFrame({
+    surface: surf.surface,
+    entrance: entranceOf(s.ccEntrance),
+    frame: f,
+    kind: alert.kind,
+    name: alert.name,
+    count: view.count,
+    badgeScale,
+    textScale: textScaleOf(s.ccTextSize),
+    iconScale: iconScaleOf(s.ccIconSize),
+    wrap: wrapOf(s.ccWrap)
+  });
+  const state = { shownId: alert.id, count: view.count };
+  painted.set(act.id, state);
+  const frames = step === "entrance" ? Array.from({ length: ENTRANCE_FRAMES }, (_, f) => frame(f)) : step === "pulse" ? BADGE_PULSE.map((scale) => frame(null, scale)) : [];
+  if (!frames.length) {
+    pushFrame(act, surf.surface, frame(null));
+    return true;
+  }
+  const play = (i) => {
+    if (i >= frames.length) {
+      state.timer = void 0;
+      if (painted.get(act.id) === state) draw(act, latest.get(act.id) ?? s).catch(() => {
+      });
+      return;
+    }
+    pushFrame(act, surf.surface, frames[i]);
+    state.timer = setTimeout(() => play(i + 1), FRAME_MS);
+  };
+  play(0);
+  return true;
+}
+function endPreview(id) {
+  const preview = previews.get(id);
+  if (preview) clearTimeout(preview.timer);
+  previews.delete(id);
+}
+function startPreview(act, kind, sound) {
+  endPreview(act.id);
+  const timer = setTimeout(() => {
+    previews.delete(act.id);
+    const s2 = latest.get(act.id);
+    if (s2) draw(act, s2).catch(() => {
+    });
+  }, PREVIEW_MS);
+  previews.set(act.id, { alert: { id: `preview:${kind}:${Date.now()}`, session: "preview", kind, name: PREVIEW_NAME, at: Date.now() }, timer });
+  playKindSound(kind, sound);
+  const s = latest.get(act.id);
+  if (s) draw(act, s).catch(() => {
+  });
+}
+function sendPreviewFrames(act, s) {
+  const surf = surfaceOf(act);
+  if (!surf) return;
+  const frames = Object.fromEntries(
+    KINDS.map((kind) => [
+      kind,
+      toDataUri(
+        alertFrame({
+          surface: surf.surface,
+          entrance: "slide",
+          frame: null,
+          kind,
+          name: PREVIEW_NAME,
+          count: 2,
+          textScale: textScaleOf(s.ccTextSize),
+          iconScale: iconScaleOf(s.ccIconSize),
+          wrap: wrapOf(s.ccWrap)
+        })
+      )
+    ])
+  );
+  dist_default.ui.sendToPropertyInspector({ event: "ccPreviewFrames", context: act.id, surface: surf.surface, frames });
+}
+function forgetAlertSurface(id) {
+  latest.delete(id);
+  endPreview(id);
+  const state = painted.get(id);
+  if (state?.timer) clearTimeout(state.timer);
+  painted.delete(id);
+}
+function dismissOnPress(act, s) {
+  const surf = surfaceOf(act);
+  if (!surf) return false;
+  if (previews.has(act.id)) {
+    endPreview(act.id);
+    draw(act, s).catch(() => {
+    });
+    return true;
+  }
+  const shown = painted.get(act.id)?.shownId;
+  if (!shown) return false;
+  alerts = dismissById(alerts, shown);
+  repaintAlerts();
+  return true;
+}
+function alertStatus() {
+  const files = settingsFiles();
+  return alertStatusText({ listen: listenState, profiles: files.length, connected: files.filter(isConnected).length, error: hookError });
+}
+function answerAlertPanel(ev) {
+  const asked = ev?.payload?.event;
+  const act = ev?.action;
+  if (asked === "ccPreview") {
+    if (KINDS.includes(ev.payload.kind)) startPreview(act, ev.payload.kind, ev.payload.sound);
+    return;
+  }
+  if (asked === "ccPreviewFrames") {
+    const s = latest.get(act?.id);
+    if (s) sendPreviewFrames(act, s);
+    return;
+  }
+  if (asked !== "ccStatus" && asked !== "ccConnect" && asked !== "ccDisconnect") return;
+  const errors = [];
+  if (asked !== "ccStatus") {
+    for (const file2 of settingsFiles()) {
+      const done = setAlertHooks(file2, asked === "ccConnect");
+      if (!done.ok && done.error) errors.push(done.error);
+    }
+    hookError = errors.join(" \xB7 ");
+    saveConnectedFolders();
+    syncListener();
+    repaintAlerts(true);
+  }
+  publishStatus();
+}
 async function draw(act, s) {
+  if (paintAlert(act, latest.get(act.id) ?? s)) return;
+  if (act.manifestId === ALERT_ACTION) {
+    await act.setImage(toDataUri(alertIdleFrame(listenState === "on", badgeImage(s.badgeImage))));
+    return;
+  }
+  await drawUsage(act, s);
+  if (painted.has(act.id)) paintAlert(act, latest.get(act.id) ?? s);
+}
+async function drawUsage(act, s) {
   if (act.isNeoInfobar?.()) return drawInfobar(act, s);
   if (typeof act.setFeedback === "function") return drawDial(act, s);
   const metric = s.metric || "session";
@@ -19050,6 +19922,7 @@ async function refreshAll(force) {
     try {
       const s = await act.getSettings();
       pending.push([act, s]);
+      if (act.manifestId === ALERT_ACTION) continue;
       const p = profileFor(s);
       const key = p?.configDir ?? "";
       const ua = (s.userAgent || "").trim();
@@ -19105,25 +19978,31 @@ var _UsageMeter_decorators, _init, _a;
 _UsageMeter_decorators = [action({ UUID: "com.saeedkolivand.claude-usage.meter" })];
 var UsageMeter = class extends (_a = SingletonAction) {
   async onWillAppear(ev) {
-    visible.add(ev.action);
+    showSurface(ev.action);
+    latest.set(ev.action.id, ev.payload.settings);
     syncCarousel(ev.action, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onWillDisappear(ev) {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
+    forgetAlertSurface(ev.action.id);
     const st = carousel.get(ev.action.id);
     if (st?.timer) clearTimeout(st.timer);
     carousel.delete(ev.action.id);
   }
   async onDidReceiveSettings(ev) {
+    latest.set(ev.action.id, ev.payload.settings);
+    sendPreviewFrames(ev.action, ev.payload.settings);
     syncCarousel(ev.action, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onSendToPlugin(ev) {
     sendProfiles(ev);
+    answerAlertPanel(ev);
   }
   async onKeyDown(ev) {
     const s = ev.payload.settings;
+    if (dismissOnPress(ev.action, s)) return;
     if ((s.metric || "session") === "carousel") {
       const st = carousel.get(ev.action.id) ?? { face: startFace(s), start: s.carouselStart };
       st.face = (st.face + 1) % faceCount(s);
@@ -19143,13 +20022,16 @@ var _UsageDial_decorators, _init2, _a2;
 _UsageDial_decorators = [action({ UUID: "com.saeedkolivand.claude-usage.dial" })];
 var UsageDial = class extends (_a2 = SingletonAction) {
   async onWillAppear(ev) {
-    visible.add(ev.action);
+    showSurface(ev.action);
+    latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onWillDisappear(ev) {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
+    forgetAlertSurface(ev.action.id);
   }
   async onDidReceiveSettings(ev) {
+    latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onSendToPlugin(ev) {
@@ -19184,11 +20066,53 @@ var UsageInfobar = class extends (_a3 = UsageMeter) {
 _init3 = __decoratorStart(_a3);
 UsageInfobar = __decorateElement(_init3, 0, "UsageInfobar", _UsageInfobar_decorators, UsageInfobar);
 __runInitializers(_init3, 1, UsageInfobar);
+var _ClaudeCodeAlert_decorators, _init4, _a4;
+_ClaudeCodeAlert_decorators = [action({ UUID: ALERT_ACTION })];
+var ClaudeCodeAlert = class extends (_a4 = SingletonAction) {
+  async onWillAppear(ev) {
+    showSurface(ev.action);
+    latest.set(ev.action.id, ev.payload.settings);
+    await draw(ev.action, ev.payload.settings);
+  }
+  onWillDisappear(ev) {
+    forgetVisible(ev.action.id);
+    forgetAlertSurface(ev.action.id);
+  }
+  async onDidReceiveSettings(ev) {
+    latest.set(ev.action.id, ev.payload.settings);
+    sendPreviewFrames(ev.action, ev.payload.settings);
+    await draw(ev.action, ev.payload.settings);
+  }
+  onSendToPlugin(ev) {
+    answerAlertPanel(ev);
+  }
+  onKeyDown(ev) {
+    dismissOnPress(ev.action, ev.payload.settings);
+  }
+};
+_init4 = __decoratorStart(_a4);
+ClaudeCodeAlert = __decorateElement(_init4, 0, "ClaudeCodeAlert", _ClaudeCodeAlert_decorators, ClaudeCodeAlert);
+__runInitializers(_init4, 1, ClaudeCodeAlert);
 dist_default.actions.registerAction(new UsageMeter());
 dist_default.actions.registerAction(new UsageDial());
 dist_default.actions.registerAction(new UsageInfobar());
+dist_default.actions.registerAction(new ClaudeCodeAlert());
 dist_default.connect();
-setTimeout(() => refreshAll(false).catch(() => {
-}), 1500);
-setInterval(() => refreshAll(false).catch(() => {
-}), 6e4);
+dist_default.settings.onDidReceiveGlobalSettings((ev) => {
+  globals = ev.settings;
+});
+setTimeout(() => {
+  dist_default.settings.getGlobalSettings().then((settings2) => {
+    globals = settings2;
+  }).catch(() => {
+  }).then(syncListener);
+  refreshAll(false).catch(() => {
+  });
+}, 1500);
+setInterval(() => {
+  alerts = pruneAlerts(alerts, Date.now());
+  repaintAlerts();
+  syncListener();
+  refreshAll(false).catch(() => {
+  });
+}, 6e4);

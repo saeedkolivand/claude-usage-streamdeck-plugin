@@ -46,6 +46,19 @@ with its % and bar, plus the time until reset when one or two are ticked. The
 infobar takes no input, so a window crossing Red jumps to its face for one
 interval instead of flashing.
 
+**Claude Code alerts** (optional). When a Claude Code session asks for
+permission, asks you a question or finishes its turn, the Neo infobar, the
+usage keys you pick and the **Claude Code Alert** key flash with an animated
+entrance (yellow for permission, orange for a question, green when done), name
+the session and play a sound. Permission requests and questions stay up until
+you answer in Claude Code (or for two hours at most); a finished turn shows for
+6 seconds. With several sessions at once, a badge counts the alerts waiting and
+they come one at a time, oldest first; a finished turn plays over them for its
+6 seconds, then the oldest waiting alert comes back. Press a key to dismiss the
+alert on it. Click **Connect to
+Claude Code** in any of these keys' settings once: it adds the plugin's hooks
+to Claude Code. See [Configuration](CONFIGURATION.md#claude-code-alerts).
+
 Every poll also writes `~/.claude-usage/stats.json` — all profiles' live
 limits, token/cost totals and burn rate in one machine-readable file, for OBS
 overlays and scripts.

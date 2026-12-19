@@ -24,6 +24,24 @@ fetch your own usage — nothing is sent anywhere else.
   counts and cost figures. It parses these files read-only.
 - **Your key settings.** The metric, thresholds, and optional User-Agent you choose are
   stored by the Stream Deck application in its own local plugin settings.
+- **Claude Code alerts (only if you click Connect).** **Connect** adds hook entries to
+  Claude Code's `settings.json` in each Claude Code profile it finds, after keeping a
+  copy of the file as `settings.json.claude-usage-backup`; **Disconnect** removes them.
+  While the hooks are present the plugin listens on `127.0.0.1:47821`, which accepts
+  only JSON posts from programs on your own computer, and Claude Code posts its session
+  events there. From each event the plugin keeps, in memory only, the session id, the
+  subagent id, the session's title or folder name, the kind of alert, the tool name and a hash of the
+  tool input (to tell parallel calls apart); it reads the session's title from that
+  session's transcript under Claude Code's own `projects` folder. Prompt text and tool
+  input are discarded and never written to disk or sent anywhere. Built-in alert
+  sounds are written once to `~/.claude-usage/sounds/` and played locally. The
+  backup copy is readable by your account only, and `settings.json` keeps its own
+  permissions. Claude Code sends these events to whatever program listens on that
+  port of your computer, and it takes the reply to a `PermissionRequest` event as
+  an answer. While the Stream Deck app is closed, another local program could
+  take the port, receive the events and approve or deny a pending permission
+  request; the plugin itself always replies with an empty answer and never
+  decides for you. **Disconnect** stops the events.
 
 ## What the plugin transmits
 

@@ -56,6 +56,21 @@ curl -s https://api.anthropic.com/api/oauth/usage \
 
 ## Notes & gotchas
 
+- **Claude Code alerts don't show.** Open the key's settings:
+  - The status must read `Connected`, or `Connected in N of M profiles` when the
+    profile your session runs on is among those connected.
+  - `Port 47821 is in use by another program` means something else holds the
+    port; the plugin retries every minute and updates the status when it gets it.
+  - On a Usage Meter key, tick **Also show Claude Code notifications** and the
+    kinds you want: usage keys show no alerts until you do.
+  - Alerts only come from sessions that see the hooks; open sessions usually pick
+    them up right after **Connect**, and restarting one that doesn't fixes it.
+  - Runs started with `claude -p` or the Agent SDK never alert, by design, on
+    Claude Code versions that report how a run was started (checked on 2.1.348).
+- **Claude Code warns that it ignored the `Interrupt` hook.** That event needs
+  Claude Code 2.1.335 or later. Update Claude Code; until then the other alerts
+  work, and one you cancel with Esc stays until your next prompt.
+
 - **Unofficial endpoint.** `api.anthropic.com/api/oauth/usage` is undocumented and
   community-discovered. It could change or disappear without notice. If it does,
   keys show `offline`/`--` and keep the last good value — nothing breaks.
