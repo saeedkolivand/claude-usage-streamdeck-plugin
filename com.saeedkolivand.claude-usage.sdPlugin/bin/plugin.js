@@ -20023,12 +20023,15 @@ _UsageDial_decorators = [action({ UUID: "com.saeedkolivand.claude-usage.dial" })
 var UsageDial = class extends (_a2 = SingletonAction) {
   async onWillAppear(ev) {
     showSurface(ev.action);
+    latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onWillDisappear(ev) {
     forgetVisible(ev.action.id);
+    forgetAlertSurface(ev.action.id);
   }
   async onDidReceiveSettings(ev) {
+    latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onSendToPlugin(ev) {

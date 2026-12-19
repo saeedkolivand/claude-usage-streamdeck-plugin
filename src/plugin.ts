@@ -1098,14 +1098,17 @@ const DIAL_METRICS = ["session", "weekly", "model_weekly", "burn", "tokens_today
 class UsageDial extends SingletonAction<Settings> {
   override async onWillAppear(ev: WillAppearEvent<Settings>): Promise<void> {
     showSurface(ev.action);
+    latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
 
   override onWillDisappear(ev: WillDisappearEvent<Settings>): void {
     forgetVisible(ev.action.id);
+    forgetAlertSurface(ev.action.id);
   }
 
   override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): Promise<void> {
+    latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
 
