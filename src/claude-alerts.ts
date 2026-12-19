@@ -1,5 +1,5 @@
 import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { basename, dirname, sep } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 import { esc, svgBadge, textWidthEm } from "./usage-core";
 
 export type AlertKind = "permission" | "question" | "done";
@@ -423,6 +423,36 @@ export function setAlertHooks(path: string, on: boolean): { ok: boolean; error?:
   } catch (e: any) {
     return { ok: false, error: `${basename(path)}: ${e?.message || "write failed"}` };
   }
+}
+
+export function isConnected(settingsFile: string): boolean {
+  const read = readSettings(settingsFile);
+  return read.ok && hasAlertHooks(read.settings);
+}
+
+export const connectedFolders = (dirs: string[]) => dirs.filter((dir) => isConnected(join(dir, "settings.json")));
+
+export function savedFolders(globals: unknown): string[] {
+  const list = (globals as { ccFolders?: unknown } | null)?.ccFolders;
+  return Array.isArray(list) ? list.filter((dir): dir is string => typeof dir === "string" && dir.trim() !== "") : [];
+}
+
+export type ListenState = "off" | "starting" | "on" | "busy";
+
+export function alertStatusText(o: { listen: ListenState; profiles: number; connected: number; error?: string }): string {
+  const state =
+    o.listen === "busy"
+      ? `Port ${ALERT_PORT} is in use by another program`
+      : !o.profiles
+        ? "No Claude Code profile found"
+        : !o.connected
+          ? "Not connected"
+          : o.listen === "starting"
+            ? "Connecting\u2026"
+            : o.connected === o.profiles
+              ? "Connected"
+              : `Connected in ${o.connected} of ${o.profiles} profiles`;
+  return [o.error, state].filter(Boolean).join(" \u00b7 ");
 }
 
 const KIND_LOOK: Record<AlertKind, { word: string; color: string; deep: string; ink: string }> = {

@@ -65,16 +65,18 @@ import {
   FRAME_MS,
   alertFrame,
   alertIdleFrame,
+  alertStatusText,
   alertView,
   applyHookEvent,
+  connectedFolders,
   dismissById,
   entranceOf,
-  hasAlertHooks,
+  isConnected,
   kindsForSurface,
   newAlerts,
   paintStep,
   pruneAlerts,
-  readSettings,
+  savedFolders,
   sessionName,
   setAlertHooks,
   SOUND_SETTING,
@@ -88,6 +90,7 @@ import {
   type AlertSettings,
   type AlertState,
   type HookEvent,
+  type ListenState,
   type SoundName,
   type SurfaceRole,
 } from "./claude-alerts";
@@ -287,7 +290,8 @@ const KINDS: AlertKind[] = ["permission", "question", "done"];
 
 let alerts: AlertState = EMPTY_ALERTS;
 let listener: Server | null = null;
-let listenState: "off" | "on" | "busy" = "off";
+let listenState: ListenState = "off";
+let hookError = "";
 let globals: Record<string, unknown> | null = null;
 const latest = new Map<string, Settings>();
 const sessionNames = new Map<string, { name: string; titled: boolean }>();
@@ -295,7 +299,10 @@ const painted = new Map<string, { shownId?: string; count: number; timer?: Retur
 const previews = new Map<string, { alert: Alert; timer: ReturnType<typeof setTimeout> }>();
 const soundFiles = new Map<SoundName, string>();
 
-const customFolders = () => [...latest.values()].map((s) => (s.profilePath || "").trim()).filter(Boolean);
+const customFolders = () => {
+  const onScreen = [...latest.values()].map((s) => (s.profilePath || "").trim()).filter(Boolean);
+  return [...new Set([...onScreen, ...savedFolders(globals)])];
+};
 const profileDirs = () => discoverProfiles(customFolders()).map((p) => p.configDir);
 const publishStatus = () => streamDeck.ui.sendToPropertyInspector({ event: "ccStatus", text: alertStatus() });
 
@@ -308,11 +315,19 @@ function forgetVisible(id: string): void {
   for (const known of visible) if (known.id === id) visible.delete(known);
 }
 const settingsFiles = () => profileDirs().map((dir) => join(dir, "settings.json"));
-const connectedFiles = () =>
-  settingsFiles().filter((file) => {
-    const read = readSettings(file);
-    return read.ok && hasAlertHooks(read.settings);
-  });
+const connectedFiles = () => settingsFiles().filter(isConnected);
+
+function saveConnectedFolders(): void {
+  const ccFolders = connectedFolders(customFolders());
+  streamDeck.settings
+    .getGlobalSettings()
+    .then((current) => {
+      const next = { ...current, ccFolders };
+      globals = next;
+      return streamDeck.settings.setGlobalSettings(next);
+    })
+    .catch(() => {});
+}
 
 function syncListener(): void {
   const want = connectedFiles().length > 0;
@@ -359,6 +374,7 @@ function startListener(): void {
     repaintAlerts(true);
     publishStatus();
   });
+  listenState = "starting";
   server.listen(ALERT_PORT, "127.0.0.1", () => {
     if (listener !== server) return;
     listenState = "on";
@@ -573,12 +589,8 @@ function dismissOnPress(act: any, s: Settings): boolean {
 }
 
 function alertStatus(): string {
-  if (listenState === "busy") return `Port ${ALERT_PORT} is in use by another program`;
   const files = settingsFiles();
-  if (!files.length) return "No Claude Code profile found";
-  const connected = connectedFiles().length;
-  if (!connected) return "Not connected";
-  return connected === files.length ? "Connected" : `Connected in ${connected} of ${files.length} profiles`;
+  return alertStatusText({ listen: listenState, profiles: files.length, connected: files.filter(isConnected).length, error: hookError });
 }
 
 function answerAlertPanel(ev: any): void {
@@ -600,10 +612,12 @@ function answerAlertPanel(ev: any): void {
       const done = setAlertHooks(file, asked === "ccConnect");
       if (!done.ok && done.error) errors.push(done.error);
     }
+    hookError = errors.join(" · ");
+    saveConnectedFolders();
     syncListener();
     repaintAlerts(true);
   }
-  streamDeck.ui.sendToPropertyInspector({ event: "ccStatus", text: errors.join(" · ") || alertStatus() });
+  publishStatus();
 }
 
 async function draw(act: any, s: Settings): Promise<void> {
@@ -1173,8 +1187,8 @@ setTimeout(() => {
     .then((settings) => {
       globals = settings;
     })
-    .catch(() => {});
-  syncListener();
+    .catch(() => {})
+    .then(syncListener);
   refreshAll(false).catch(() => {});
 }, 1500);
 setInterval(() => {

@@ -15,8 +15,10 @@ import {
   alertFrame,
   alertIdleFrame,
   alertKinds,
+  alertStatusText,
   alertView,
   applyHookEvent,
+  connectedFolders,
   dismissAlert,
   dismissById,
   entranceOf,
@@ -29,6 +31,7 @@ import {
   pruneAlerts,
   synthSound,
   readSettings,
+  savedFolders,
   sessionName,
   setAlertHooks,
   soundChoice,
@@ -641,5 +644,37 @@ describe("pull request review fixes", () => {
     assert.equal(statSync(file + ".claude-usage-backup").mode & 0o777, 0o600);
     assert.deepEqual(setAlertHooks(file, false), { ok: true });
     assert.equal(statSync(file).mode & 0o777, 0o600);
+  });
+});
+
+describe("second review round", () => {
+  test("only folders whose settings.json carries the hooks count as connected", () => {
+    const linked = mkdtempSync(join(tmpdir(), "cc-alerts-linked-"));
+    const plain = mkdtempSync(join(tmpdir(), "cc-alerts-plain-"));
+    writeFileSync(join(linked, "settings.json"), JSON.stringify(withAlertHooks({})));
+    writeFileSync(join(plain, "settings.json"), "{}");
+    assert.deepEqual(connectedFolders([linked, plain, join(plain, "missing")]), [linked]);
+  });
+
+  test("saved folders come back from the global settings, junk is dropped", () => {
+    assert.deepEqual(savedFolders({ ccFolders: ["C:\\a", 3, "", "  ", "/b"] }), ["C:\\a", "/b"]);
+    assert.deepEqual(savedFolders({ ccFolders: "C:\\a" }), []);
+    assert.deepEqual(savedFolders(null), []);
+  });
+
+  test("the status says Connecting until the port is bound", () => {
+    assert.equal(alertStatusText({ listen: "starting", profiles: 1, connected: 1 }), "Connecting\u2026");
+    assert.equal(alertStatusText({ listen: "on", profiles: 1, connected: 1 }), "Connected");
+    assert.equal(alertStatusText({ listen: "on", profiles: 2, connected: 1 }), "Connected in 1 of 2 profiles");
+    assert.equal(alertStatusText({ listen: "busy", profiles: 1, connected: 1 }), "Port 47821 is in use by another program");
+    assert.equal(alertStatusText({ listen: "off", profiles: 1, connected: 0 }), "Not connected");
+    assert.equal(alertStatusText({ listen: "off", profiles: 0, connected: 0 }), "No Claude Code profile found");
+  });
+
+  test("a settings-file error stays next to the listener status", () => {
+    assert.equal(
+      alertStatusText({ listen: "on", profiles: 2, connected: 1, error: "settings.json is not valid JSON" }),
+      "settings.json is not valid JSON \u00b7 Connected in 1 of 2 profiles",
+    );
   });
 });

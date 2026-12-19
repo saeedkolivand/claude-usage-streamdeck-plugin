@@ -17265,10 +17265,10 @@ var Device = class {
    * @param info Information about the device.
    * @param isConnected Determines whether the device is connected.
    */
-  constructor(id, info, isConnected) {
+  constructor(id, info, isConnected2) {
     this.id = id;
     this.#info = info;
-    this.#isConnected = isConnected;
+    this.#isConnected = isConnected2;
     connection.prependListener("deviceDidConnect", (ev) => {
       if (ev.device === this.id) {
         this.#info = ev.deviceInfo;
@@ -18982,6 +18982,19 @@ function setAlertHooks(path5, on) {
     return { ok: false, error: `${(0, import_node_path7.basename)(path5)}: ${e?.message || "write failed"}` };
   }
 }
+function isConnected(settingsFile) {
+  const read = readSettings(settingsFile);
+  return read.ok && hasAlertHooks(read.settings);
+}
+var connectedFolders = (dirs) => dirs.filter((dir) => isConnected((0, import_node_path7.join)(dir, "settings.json")));
+function savedFolders(globals2) {
+  const list = globals2?.ccFolders;
+  return Array.isArray(list) ? list.filter((dir) => typeof dir === "string" && dir.trim() !== "") : [];
+}
+function alertStatusText(o) {
+  const state = o.listen === "busy" ? `Port ${ALERT_PORT} is in use by another program` : !o.profiles ? "No Claude Code profile found" : !o.connected ? "Not connected" : o.listen === "starting" ? "Connecting\u2026" : o.connected === o.profiles ? "Connected" : `Connected in ${o.connected} of ${o.profiles} profiles`;
+  return [o.error, state].filter(Boolean).join(" \xB7 ");
+}
 var KIND_LOOK = {
   permission: { word: "PERMISSION", color: "#facc15", deep: "#3a2f05", ink: "#1f1900" },
   question: { word: "QUESTION", color: "#f97316", deep: "#3b1a06", ink: "#220d02" },
@@ -19290,13 +19303,17 @@ var KINDS = ["permission", "question", "done"];
 var alerts = EMPTY_ALERTS;
 var listener = null;
 var listenState = "off";
+var hookError = "";
 var globals = null;
 var latest = /* @__PURE__ */ new Map();
 var sessionNames = /* @__PURE__ */ new Map();
 var painted = /* @__PURE__ */ new Map();
 var previews = /* @__PURE__ */ new Map();
 var soundFiles = /* @__PURE__ */ new Map();
-var customFolders = () => [...latest.values()].map((s) => (s.profilePath || "").trim()).filter(Boolean);
+var customFolders = () => {
+  const onScreen = [...latest.values()].map((s) => (s.profilePath || "").trim()).filter(Boolean);
+  return [.../* @__PURE__ */ new Set([...onScreen, ...savedFolders(globals)])];
+};
 var profileDirs = () => discoverProfiles(customFolders()).map((p) => p.configDir);
 var publishStatus = () => dist_default.ui.sendToPropertyInspector({ event: "ccStatus", text: alertStatus() });
 function showSurface(act) {
@@ -19307,10 +19324,16 @@ function forgetVisible(id) {
   for (const known of visible) if (known.id === id) visible.delete(known);
 }
 var settingsFiles = () => profileDirs().map((dir) => (0, import_node_path8.join)(dir, "settings.json"));
-var connectedFiles = () => settingsFiles().filter((file2) => {
-  const read = readSettings(file2);
-  return read.ok && hasAlertHooks(read.settings);
-});
+var connectedFiles = () => settingsFiles().filter(isConnected);
+function saveConnectedFolders() {
+  const ccFolders = connectedFolders(customFolders());
+  dist_default.settings.getGlobalSettings().then((current) => {
+    const next = { ...current, ccFolders };
+    globals = next;
+    return dist_default.settings.setGlobalSettings(next);
+  }).catch(() => {
+  });
+}
 function syncListener() {
   const want = connectedFiles().length > 0;
   if (want && !listener) startListener();
@@ -19357,6 +19380,7 @@ function startListener() {
     repaintAlerts(true);
     publishStatus();
   });
+  listenState = "starting";
   server.listen(ALERT_PORT, "127.0.0.1", () => {
     if (listener !== server) return;
     listenState = "on";
@@ -19551,12 +19575,8 @@ function dismissOnPress(act, s) {
   return true;
 }
 function alertStatus() {
-  if (listenState === "busy") return `Port ${ALERT_PORT} is in use by another program`;
   const files = settingsFiles();
-  if (!files.length) return "No Claude Code profile found";
-  const connected = connectedFiles().length;
-  if (!connected) return "Not connected";
-  return connected === files.length ? "Connected" : `Connected in ${connected} of ${files.length} profiles`;
+  return alertStatusText({ listen: listenState, profiles: files.length, connected: files.filter(isConnected).length, error: hookError });
 }
 function answerAlertPanel(ev) {
   const asked = ev?.payload?.event;
@@ -19577,10 +19597,12 @@ function answerAlertPanel(ev) {
       const done = setAlertHooks(file2, asked === "ccConnect");
       if (!done.ok && done.error) errors.push(done.error);
     }
+    hookError = errors.join(" \xB7 ");
+    saveConnectedFolders();
     syncListener();
     repaintAlerts(true);
   }
-  dist_default.ui.sendToPropertyInspector({ event: "ccStatus", text: errors.join(" \xB7 ") || alertStatus() });
+  publishStatus();
 }
 async function draw(act, s) {
   if (paintAlert(act, latest.get(act.id) ?? s)) return;
@@ -20070,8 +20092,7 @@ setTimeout(() => {
   dist_default.settings.getGlobalSettings().then((settings2) => {
     globals = settings2;
   }).catch(() => {
-  });
-  syncListener();
+  }).then(syncListener);
   refreshAll(false).catch(() => {
   });
 }, 1500);
