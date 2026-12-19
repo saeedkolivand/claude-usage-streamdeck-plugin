@@ -678,3 +678,49 @@ describe("second review round", () => {
     );
   });
 });
+
+describe("owner review: interrupts and subagents", () => {
+  test("Interrupt and StopFailure clear the session", () => {
+    let s = on(EMPTY_ALERTS, "PermissionRequest", "a", 0, { tool_name: "Bash" });
+    s = on(s, "PermissionRequest", "b", 1, { tool_name: "Bash" });
+    s = on(s, "Interrupt", "a", 2);
+    assert.equal(alertView(s, ALL, 3).alert?.session, "b");
+    s = on(s, "StopFailure", "b", 4);
+    assert.deepEqual(alertView(s, ALL, 5), { alert: null, count: 0 });
+  });
+
+  test("answering one subagent leaves the other subagent's permission waiting", () => {
+    let s = on(EMPTY_ALERTS, "PermissionRequest", "a", 0, { tool_name: "Bash", tool_input: { command: "one" }, agent_id: "A" });
+    s = on(s, "PermissionRequest", "a", 1, { tool_name: "Bash", tool_input: { command: "two" }, agent_id: "B" });
+    assert.equal(alertView(s, ALL, 2).count, 2);
+    s = on(s, "PostToolUse", "a", 3, { tool_name: "Bash", tool_input: { command: "two" }, agent_id: "B" });
+    const view = alertView(s, ALL, 4);
+    assert.equal(view.count, 1);
+    assert.equal(view.alert?.kind, "permission");
+  });
+
+  test("the same command from two subagents clears only the one that ran", () => {
+    let s = on(EMPTY_ALERTS, "PermissionRequest", "a", 0, { tool_name: "Bash", tool_input: { command: "npm test" }, agent_id: "A" });
+    s = on(s, "PermissionRequest", "a", 0, { tool_name: "Bash", tool_input: { command: "npm test" }, agent_id: "B" });
+    const ids = s.pending.map((alert) => alert.id);
+    assert.equal(new Set(ids).size, 2);
+    s = on(s, "PostToolUse", "a", 1, { tool_name: "Bash", tool_input: { command: "npm test" }, agent_id: "A" });
+    assert.equal(alertView(s, ALL, 2).count, 1);
+  });
+
+  test("a subagent's request outlives the main turn and leaves with the subagent", () => {
+    let s = on(EMPTY_ALERTS, "PermissionRequest", "a", 0, { tool_name: "Bash", agent_id: "A" });
+    s = on(s, "PermissionRequest", "a", 0, { tool_name: "Write" });
+    s = on(s, "Stop", "a", 1);
+    s = on(s, "UserPromptSubmit", "a", 2);
+    assert.equal(alertView(s, ALL, 3).count, 1);
+    assert.equal(alertView(s, ALL, 3).alert?.tool, "Bash");
+    s = on(s, "SubagentStop", "a", 4, { agent_id: "A" });
+    assert.deepEqual(alertView(s, ALL, 5), { alert: null, count: 0 });
+  });
+
+  test("the hooks also cover Interrupt, StopFailure and SubagentStop", () => {
+    const events = HOOK_EVENTS.map((hook) => hook.event);
+    for (const event of ["Interrupt", "StopFailure", "SubagentStop"]) assert.ok(events.includes(event), event);
+  });
+});

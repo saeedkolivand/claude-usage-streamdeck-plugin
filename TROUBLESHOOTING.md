@@ -67,6 +67,9 @@ curl -s https://api.anthropic.com/api/oauth/usage \
     them up right after **Connect**, and restarting one that doesn't fixes it.
   - Runs started with `claude -p` or the Agent SDK never alert, by design, on
     Claude Code versions that report how a run was started (checked on 2.1.348).
+- **Claude Code warns that it ignored the `Interrupt` hook.** That event needs
+  Claude Code 2.1.335 or later. Update Claude Code; until then the other alerts
+  work, and one you cancel with Esc stays until your next prompt.
 
 - **Unofficial endpoint.** `api.anthropic.com/api/oauth/usage` is undocumented and
   community-discovered. It could change or disappear without notice. If it does,

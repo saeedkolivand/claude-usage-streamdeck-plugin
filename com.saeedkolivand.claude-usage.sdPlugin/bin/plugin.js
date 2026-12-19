@@ -18661,11 +18661,11 @@ function fingerprint(tool, input) {
   for (const ch of `${tool}\0${JSON.stringify(input ?? null)}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
   return hash.toString(16);
 }
-function raise(state, session, kind, name, tool, match, now) {
-  const at = state.pending.findIndex((a) => a.session === session);
+function raise(state, session, agent, kind, name, tool, match, now) {
+  const at = state.pending.findIndex((a) => a.session === session && a.agent === agent);
   const old = at >= 0 ? state.pending[at] : void 0;
-  const id = old && old.kind === kind && old.tool === tool && old.match === match ? old.id : `${kind}:${session}:${now}`;
-  const alert = { id, session, kind, name, tool, match, at: now };
+  const id = old && old.kind === kind && old.tool === tool && old.match === match ? old.id : `${kind}:${session}:${agent ?? ""}:${now}`;
+  const alert = { id, session, agent, kind, name, tool, match, at: now };
   const pending = old ? state.pending.map((a, i) => i === at ? alert : a) : [...state.pending, alert];
   return { ...state, pending };
 }
@@ -18679,29 +18679,36 @@ function applyHookEvent(state, ev, opts) {
   const session = ev.session_id;
   if (typeof session !== "string" || !session || opts.entrypoint?.startsWith("sdk-")) return state;
   const tool = typeof ev.tool_name === "string" ? ev.tool_name : void 0;
+  const agent = typeof ev.agent_id === "string" && ev.agent_id ? ev.agent_id : void 0;
+  const ownAgent = (a) => a.agent === agent;
   const { now, name } = opts;
   state = pruneAlerts(state, now);
   switch (ev.hook_event_name) {
     case "PermissionRequest":
-      return raise(state, session, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
+      return raise(state, session, agent, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
     case "PreToolUse":
-      return tool === ASK_TOOL ? raise(state, session, "question", name, ASK_TOOL, void 0, now) : state;
+      return tool === ASK_TOOL ? raise(state, session, agent, "question", name, ASK_TOOL, void 0, now) : state;
     case "Elicitation":
-      return raise(state, session, "question", name, void 0, void 0, now);
+      return raise(state, session, agent, "question", name, void 0, void 0, now);
     case "ElicitationResult":
-      return dropPending(state, session, (a) => a.kind === "question" && a.tool === void 0);
+      return dropPending(state, session, (a) => ownAgent(a) && a.kind === "question" && a.tool === void 0);
     case "PostToolUse":
     case "PostToolUseFailure": {
       if (!tool) return state;
       const done = fingerprint(tool, ev.tool_input);
-      return dropPending(state, session, (a) => a.tool === ASK_TOOL ? tool === ASK_TOOL : a.match === done);
+      return dropPending(state, session, (a) => ownAgent(a) && (a.tool === ASK_TOOL ? tool === ASK_TOOL : a.match === done));
     }
+    case "SubagentStop":
+      return agent ? dropPending(state, session, ownAgent) : state;
     case "UserPromptSubmit":
+      return dropDone(dropPending(state, session, ownAgent), session);
     case "SessionEnd":
+    case "Interrupt":
+    case "StopFailure":
       return dropDone(dropPending(state, session), session);
     case "Stop":
       return {
-        pending: dropPending(state, session).pending,
+        pending: dropPending(state, session, ownAgent).pending,
         done: { id: `done:${session}:${now}`, session, kind: "done", name, at: now }
       };
     default:
@@ -18876,6 +18883,9 @@ var HOOK_EVENTS = [
   { event: "PostToolUseFailure" },
   { event: "UserPromptSubmit" },
   { event: "Stop" },
+  { event: "StopFailure" },
+  { event: "Interrupt" },
+  { event: "SubagentStop" },
   { event: "SessionEnd" }
 ];
 function alertHookEntry() {

@@ -109,17 +109,21 @@ The listener:
 | `PermissionRequest` | any | pending `permission` (detail: `tool_name`) |
 | `PreToolUse` | `AskUserQuestion` | pending `question` |
 | `Elicitation` | any | pending `question` (an MCP server asks for input) |
-| `PostToolUse`, `PostToolUseFailure` | any | clears a pending permission whose `tool_name` and `tool_input` match (measured identical in both events; `PermissionRequest` carries no `tool_use_id`), and a pending `AskUserQuestion` by name |
-| `ElicitationResult` | any | clears a pending `question` |
-| `UserPromptSubmit` | any | clears the pending alert |
-| `Stop` | any | clears the pending alert, raises a passing `done` |
+| `PostToolUse`, `PostToolUseFailure` | any | clears the same agent's pending permission whose `tool_name` and `tool_input` match (measured identical in both events; `PermissionRequest` carries no `tool_use_id`), and its pending `AskUserQuestion` by name |
+| `ElicitationResult` | any | clears the same agent's pending `question` |
+| `UserPromptSubmit` | any | clears the main conversation's pending alert (a background subagent that finishes sends one too) |
+| `Stop` | any | clears the main conversation's pending alert, raises a passing `done` |
+| `SubagentStop` | any | clears that subagent's pending alert |
+| `Interrupt`, `StopFailure` | any | clear everything for the session (Esc, needs 2.1.335+; an API error ended the turn) |
 | `SessionEnd` | any | clears everything for the session |
 
 `Notification` is not used: `permission_prompt` duplicates `PermissionRequest`
 about 6 s later, and `idle_prompt` duplicates `Stop` a minute later.
 
-A session holds at most one pending alert; a newer one replaces it and keeps its
-place in the queue. A pending alert older than two hours is dropped, since a
+Each agent of a session, the main conversation and every subagent by its
+`agent_id` (present in a subagent's `PermissionRequest`, `PostToolUse` and
+`SubagentStop`, measured on 2.1.348), holds at most one pending alert; a newer
+one replaces it and keeps its place in the queue. A pending alert older than two hours is dropped, since a
 killed terminal never sends `SessionEnd`: expired records are pruned before each
 event and on the 60-second tick, so a request that comes back after expiring is
 a new alert, with its sound, at the end of the queue. Session titles are laid
@@ -223,8 +227,14 @@ line and two buttons.
 - **Disconnect** removes only the entries whose `url` is the plugin's own. When
   no profile has the hooks any more, the listener stops and the queue empties.
 - **Status** reads "Connected" when every event above has the plugin's entry in
-  every discovered profile, whoever put it there, "Not connected" otherwise, and
-  "Port 47821 is in use" when the listener could not start.
+  every discovered profile, whoever put it there, "Not connected" otherwise,
+  "Connecting…" while the port opens, and "Port 47821 is in use" when the
+  listener could not start. An error from the last Connect or Disconnect stays
+  in front of it.
+- Connect and Disconnect save the custom folders whose `settings.json` has the
+  hooks (global setting `ccFolders`), so a profile found only through a key's
+  **Custom folder** keeps its listener, title lookup and Disconnect when that key
+  is off screen.
 
 Managed setups, where `settings.json` is generated from another file, add the
 same entries at their source and leave the buttons alone; the status line still

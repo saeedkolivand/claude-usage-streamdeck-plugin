@@ -4,11 +4,12 @@ import { esc, svgBadge, textWidthEm } from "./usage-core";
 
 export type AlertKind = "permission" | "question" | "done";
 export type AlertKinds = Record<AlertKind, boolean>;
-export type Alert = { id: string; session: string; kind: AlertKind; name: string; tool?: string; match?: string; at: number };
+export type Alert = { id: string; session: string; agent?: string; kind: AlertKind; name: string; tool?: string; match?: string; at: number };
 export type AlertState = { pending: Alert[]; done: Alert | null };
 export type HookEvent = {
   hook_event_name?: string;
   session_id?: string;
+  agent_id?: string;
   cwd?: string;
   transcript_path?: string;
   tool_name?: string;
@@ -29,16 +30,17 @@ function fingerprint(tool: string, input: unknown): string {
 function raise(
   state: AlertState,
   session: string,
+  agent: string | undefined,
   kind: AlertKind,
   name: string,
   tool: string | undefined,
   match: string | undefined,
   now: number,
 ): AlertState {
-  const at = state.pending.findIndex((a) => a.session === session);
+  const at = state.pending.findIndex((a) => a.session === session && a.agent === agent);
   const old = at >= 0 ? state.pending[at] : undefined;
-  const id = old && old.kind === kind && old.tool === tool && old.match === match ? old.id : `${kind}:${session}:${now}`;
-  const alert: Alert = { id, session, kind, name, tool, match, at: now };
+  const id = old && old.kind === kind && old.tool === tool && old.match === match ? old.id : `${kind}:${session}:${agent ?? ""}:${now}`;
+  const alert: Alert = { id, session, agent, kind, name, tool, match, at: now };
   const pending = old ? state.pending.map((a, i) => (i === at ? alert : a)) : [...state.pending, alert];
   return { ...state, pending };
 }
@@ -59,29 +61,36 @@ export function applyHookEvent(
   const session = ev.session_id;
   if (typeof session !== "string" || !session || opts.entrypoint?.startsWith("sdk-")) return state;
   const tool = typeof ev.tool_name === "string" ? ev.tool_name : undefined;
+  const agent = typeof ev.agent_id === "string" && ev.agent_id ? ev.agent_id : undefined;
+  const ownAgent = (a: Alert) => a.agent === agent;
   const { now, name } = opts;
   state = pruneAlerts(state, now);
   switch (ev.hook_event_name) {
     case "PermissionRequest":
-      return raise(state, session, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
+      return raise(state, session, agent, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
     case "PreToolUse":
-      return tool === ASK_TOOL ? raise(state, session, "question", name, ASK_TOOL, undefined, now) : state;
+      return tool === ASK_TOOL ? raise(state, session, agent, "question", name, ASK_TOOL, undefined, now) : state;
     case "Elicitation":
-      return raise(state, session, "question", name, undefined, undefined, now);
+      return raise(state, session, agent, "question", name, undefined, undefined, now);
     case "ElicitationResult":
-      return dropPending(state, session, (a) => a.kind === "question" && a.tool === undefined);
+      return dropPending(state, session, (a) => ownAgent(a) && a.kind === "question" && a.tool === undefined);
     case "PostToolUse":
     case "PostToolUseFailure": {
       if (!tool) return state;
       const done = fingerprint(tool, ev.tool_input);
-      return dropPending(state, session, (a) => (a.tool === ASK_TOOL ? tool === ASK_TOOL : a.match === done));
+      return dropPending(state, session, (a) => ownAgent(a) && (a.tool === ASK_TOOL ? tool === ASK_TOOL : a.match === done));
     }
+    case "SubagentStop":
+      return agent ? dropPending(state, session, ownAgent) : state;
     case "UserPromptSubmit":
+      return dropDone(dropPending(state, session, ownAgent), session);
     case "SessionEnd":
+    case "Interrupt":
+    case "StopFailure":
       return dropDone(dropPending(state, session), session);
     case "Stop":
       return {
-        pending: dropPending(state, session).pending,
+        pending: dropPending(state, session, ownAgent).pending,
         done: { id: `done:${session}:${now}`, session, kind: "done", name, at: now },
       };
     default:
@@ -305,6 +314,9 @@ export const HOOK_EVENTS: { event: string; matcher?: string }[] = [
   { event: "PostToolUseFailure" },
   { event: "UserPromptSubmit" },
   { event: "Stop" },
+  { event: "StopFailure" },
+  { event: "Interrupt" },
+  { event: "SubagentStop" },
   { event: "SessionEnd" },
 ];
 
