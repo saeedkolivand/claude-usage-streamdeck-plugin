@@ -17,6 +17,63 @@ Select the key, then open its property inspector (panel below the canvas):
 | **Red threshold** | % where a live limit metric turns red (default `80`). |
 | **User-Agent** (Advanced) | Sent to the usage endpoint; must start with `claude-code/` (default `claude-code/2.0.31`). Bump it if Anthropic ever tightens the check. |
 
+## Claude Code alerts
+
+The Usage Infobar, every Usage Meter key and the **Claude Code Alert** key have
+a collapsible **Claude Code notifications** section:
+
+| Field | What it does |
+| --- | --- |
+| **Also show Claude Code notifications** (Usage Meter only) | Lets a usage key show alerts too. Off by default. |
+| **Show** | Which alerts this key shows: **Permission requests**, **Questions**, **Finished turns**, all on by default. Each one has a preview of the alert as this key draws it and, under it, its sound; ▶ or a click on the preview plays the alert, with that sound, on the key. |
+| **Entrance** | How an alert arrives: **Slide & breathe** (default), **Strobe**, **Sweep** or **Marquee**. |
+| **Text size** | 60 % to 160 % of the built-in size (default 100 %). |
+| **Icon size** (keys only) | 40 % to 130 % of the alert's icon (default 100 %). A smaller icon leaves the session's name more lines. |
+| **Wrap** | Long session names wrap onto the next line (two lines on the infobar, more on a key). Off, they are cut with `…`. |
+| **Sound** (under each preview) | **Knock** for permission requests, **Chime** for questions and **Ping** for finished turns by default; also **Alarm**, **Bubble**, a custom `.wav` or **No sound**. Sounds play on this computer, once per alert, and are the same in every key's settings. |
+| **Status** | `Connected`, `Connected in N of M profiles`, `Not connected`, `No Claude Code profile found`, or `Port 47821 is in use by another program`. |
+| **Connect to Claude Code** | Adds the plugin's hooks to `settings.json` in every Claude Code profile found. The first change keeps a copy as `settings.json.claude-usage-backup`; a file that is not valid JSON is left alone and the status says so. |
+| **Disconnect** | Removes only the plugin's own hook entries. |
+
+How alerts behave:
+
+- **Permission requests** and **questions** stay until you act in that Claude
+  Code session. A **finished turn** shows for 6 seconds.
+- With several sessions, one alert shows at a time, oldest first, and a badge
+  counts the ones waiting. A new one pulses the badge instead of taking over;
+  when the alert on screen is answered, the next one enters.
+- The alert names the session by the title Claude Code shows for it, or its
+  folder while it has none.
+- Colors: yellow for permission requests, orange for questions, green for
+  finished turns.
+- The Claude Code Alert key shows the plugin's splash with a green check while
+  nothing is waiting, and `Not connected` while the hooks are missing. Its
+  **Splash image** field swaps the gauge for any image you pick (PNG, JPG, GIF,
+  WebP or SVG, up to 256 KB), Claude Code's logo for instance.
+- An alert covers the usage face while it shows; the carousel keeps going
+  underneath. Pressing a key that shows an alert dismisses it everywhere.
+- Runs nobody watches (`claude -p`, Agent SDK scripts) never alert.
+- A waiting alert left for two hours is dropped.
+
+The hooks are `http` entries posting to `http://127.0.0.1:47821/claude-code-alerts`:
+
+```json
+{
+  "type": "http",
+  "url": "http://127.0.0.1:47821/claude-code-alerts",
+  "timeout": 2,
+  "headers": { "X-Claude-Entrypoint": "$CLAUDE_CODE_ENTRYPOINT" },
+  "allowedEnvVars": ["CLAUDE_CODE_ENTRYPOINT"]
+}
+```
+
+on `PermissionRequest`, `PreToolUse` (matcher `AskUserQuestion`),
+`Elicitation`, `ElicitationResult`, `PostToolUse`, `PostToolUseFailure`,
+`UserPromptSubmit`, `Stop` and `SessionEnd`. If your `settings.json` is
+generated from another file, add them there; the status line still reports
+them. With the Stream Deck app closed the hooks cost nothing: Claude Code
+neither waits nor shows an error.
+
 ## Multiple Claude accounts
 
 A "profile" is a Claude Code config folder — one logged-in account. Relocating it

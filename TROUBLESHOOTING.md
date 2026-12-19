@@ -56,6 +56,13 @@ curl -s https://api.anthropic.com/api/oauth/usage \
 
 ## Notes & gotchas
 
+- **Claude Code alerts don't show.** Open the key's settings: the status must
+  read `Connected`. `Port 47821 is in use by another program` means something
+  else holds the port; the plugin retries every minute. Alerts only come from
+  sessions that see the hooks; open sessions usually pick them up right after
+  **Connect**, and restarting one that doesn't fixes it. Runs started with `claude -p` or the Agent SDK never alert, by
+  design.
+
 - **Unofficial endpoint.** `api.anthropic.com/api/oauth/usage` is undocumented and
   community-discovered. It could change or disappear without notice. If it does,
   keys show `offline`/`--` and keep the last good value — nothing breaks.

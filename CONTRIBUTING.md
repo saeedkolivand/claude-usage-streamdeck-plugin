@@ -19,6 +19,8 @@ src/usage-core.ts   data + rendering logic (no Stream Deck SDK dependency):
                     token/cost parser, and the SVG renderers
 src/plugin.ts       Stream Deck wiring: the action, the 60s refresh loop, and
                     force-refresh-on-press
+src/claude-alerts.ts Claude Code alerts (no SDK import): the alert queue, the
+                    hook entries in settings.json and the alert frames
 scripts/
   make-preview.ts   renders docs/preview.png (README banner) from the real key faces
 com.saeedkolivand.claude-usage.sdPlugin/
