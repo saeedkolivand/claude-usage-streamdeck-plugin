@@ -526,6 +526,7 @@
         // metric picker, no per-metric colors, plus its own group.
         let infobar = false;
         let alertKey = false;
+        let myContext = "";
         let dial = false;
         const applyVisibility = () => {
           const m = infobar ? "carousel" : select.value || "session";
@@ -549,6 +550,7 @@
           infobar = actionInfo?.action === "com.saeedkolivand.claude-usage.infobar";
           alertKey = actionInfo?.action === "com.saeedkolivand.claude-usage.alert";
           dial = actionInfo?.action === "com.saeedkolivand.claude-usage.dial";
+          myContext = actionInfo?.context || "";
           if (infobar || alertKey) document.getElementById("group-alerts").open = true;
           applyVisibility();
           loadAlertKinds();
@@ -744,7 +746,7 @@
         SDPIComponents.streamDeckClient.sendToPropertyInspector.subscribe((msg) => {
           const payload = msg?.payload;
           if (payload?.event === "ccStatus") ccStatus.textContent = payload.text;
-          if (payload?.event === "ccPreviewFrames") {
+          if (payload?.event === "ccPreviewFrames" && (!payload.context || payload.context === myContext)) {
             for (const [kind, uri] of Object.entries(payload.frames || {})) if (thumbs[kind]) thumbs[kind].src = uri;
           }
         });

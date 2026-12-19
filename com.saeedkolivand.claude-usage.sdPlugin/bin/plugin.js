@@ -4518,13 +4518,13 @@ var Lazy = class {
 
 // node_modules/@elgato/utils/dist/promises.js
 function withResolvers() {
-  let resolve3;
+  let resolve2;
   let reject;
   const promise2 = new Promise((res, rej) => {
-    resolve3 = res;
+    resolve2 = res;
     reject = rej;
   });
-  return { promise: promise2, resolve: resolve3, reject };
+  return { promise: promise2, resolve: resolve2, reject };
 }
 
 // node_modules/zod/v4/mini/external.js
@@ -16315,8 +16315,8 @@ var settings = {
    * @returns Promise containing the plugin's global settings.
    */
   getGlobalSettings: () => {
-    return new Promise((resolve3) => {
-      connection.once("didReceiveGlobalSettings", (ev) => resolve3(ev.payload.settings));
+    return new Promise((resolve2) => {
+      connection.once("didReceiveGlobalSettings", (ev) => resolve2(ev.payload.settings));
       connection.send({
         event: "getGlobalSettings",
         context: connection.registrationParameters.pluginUUID,
@@ -16687,7 +16687,7 @@ var ActionBase = class extends ActionContext {
    * @returns The payload from the received event.
    */
   async #fetch(command, event) {
-    const { resolve: resolve3, reject, promise: promise2 } = withResolvers();
+    const { resolve: resolve2, reject, promise: promise2 } = withResolvers();
     const timeoutId = setTimeout(() => {
       listener2.dispose();
       reject("The request timed out");
@@ -16696,7 +16696,7 @@ var ActionBase = class extends ActionContext {
       if (ev.context == this.id) {
         clearTimeout(timeoutId);
         listener2.dispose();
-        resolve3(ev);
+        resolve2(ev);
       }
     });
     await connection.send({
@@ -18680,6 +18680,7 @@ function applyHookEvent(state, ev, opts) {
   if (typeof session !== "string" || !session || opts.entrypoint?.startsWith("sdk-")) return state;
   const tool = typeof ev.tool_name === "string" ? ev.tool_name : void 0;
   const { now, name } = opts;
+  state = pruneAlerts(state, now);
   switch (ev.hook_event_name) {
     case "PermissionRequest":
       return raise(state, session, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
@@ -18712,11 +18713,15 @@ function alertView(state, kinds, now) {
   const done = state.done && kinds.done && now - state.done.at < DONE_MS ? state.done : null;
   return { alert: done ?? pending[0] ?? null, count: pending.length };
 }
-function dismissAlert(state, kinds, now) {
-  const { alert } = alertView(state, kinds, now);
-  if (!alert) return state;
-  if (alert === state.done) return { ...state, done: null };
-  return { ...state, pending: state.pending.filter((a) => a !== alert) };
+function pruneAlerts(state, now) {
+  const pending = state.pending.filter((a) => now - a.at < PENDING_MAX_MS);
+  const done = state.done && now - state.done.at < DONE_MS ? state.done : null;
+  return pending.length === state.pending.length && done === state.done ? state : { pending, done };
+}
+function dismissById(state, id) {
+  if (state.done?.id === id) return { ...state, done: null };
+  const pending = state.pending.filter((a) => a.id !== id);
+  return pending.length === state.pending.length ? state : { ...state, pending };
 }
 function textScaleOf(v) {
   const pct = Number(v);
@@ -18821,16 +18826,28 @@ function paintStep(prev, view) {
 }
 var FALLBACK_NAME = "Claude Code";
 var folded = (path5) => process.platform === "win32" ? path5.toLowerCase() : path5;
-function isTranscript(path5, roots) {
-  if (typeof path5 !== "string" || !path5.endsWith(".jsonl") || path5.startsWith("\\\\") || path5.startsWith("//")) return false;
-  const full = folded((0, import_node_path7.resolve)(path5));
-  return roots.some((root) => full.startsWith(folded((0, import_node_path7.resolve)(root)) + import_node_path7.sep));
+function isTranscript(path5, roots, session) {
+  if (typeof path5 !== "string" || typeof session !== "string" || !session) return false;
+  if ((0, import_node_path7.basename)(path5) !== `${session}.jsonl` || path5.startsWith("\\\\") || path5.startsWith("//")) return false;
+  try {
+    const real = (0, import_node_fs5.realpathSync)(path5);
+    if (!(0, import_node_fs5.statSync)(real).isFile()) return false;
+    return roots.some((root) => {
+      try {
+        return folded(real).startsWith(folded((0, import_node_fs5.realpathSync)(root)) + import_node_path7.sep);
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
 }
-function sessionName(transcriptPath, cwd2, roots) {
+function sessionName(transcriptPath, cwd2, roots, session) {
   let custom2;
   let ai;
   try {
-    const lines = isTranscript(transcriptPath, roots) ? (0, import_node_fs5.readFileSync)(transcriptPath, "utf8").split("\n") : [];
+    const lines = isTranscript(transcriptPath, roots, session) ? (0, import_node_fs5.readFileSync)(transcriptPath, "utf8").split("\n") : [];
     for (let i = lines.length - 1; i >= 0 && !custom2; i--) {
       if (!lines[i].includes('-title"')) continue;
       try {
@@ -18932,17 +18949,33 @@ function readSettings(path5) {
     return { ok: false, error: `${path5} is not valid JSON; left untouched` };
   }
 }
+function keepBackup(backup, text) {
+  try {
+    JSON.parse((0, import_node_fs5.readFileSync)(backup, "utf8"));
+    return;
+  } catch {
+  }
+  const tmp = `${backup}.tmp`;
+  (0, import_node_fs5.writeFileSync)(tmp, text, { mode: 384 });
+  (0, import_node_fs5.chmodSync)(tmp, 384);
+  (0, import_node_fs5.renameSync)(tmp, backup);
+}
 function setAlertHooks(path5, on) {
   const read = readSettings(path5);
   if (!read.ok) return { ok: false, error: read.error };
   const next = on ? withAlertHooks(read.settings) : withoutAlertHooks(read.settings);
   if (next === read.settings) return { ok: true };
   try {
-    const backup = `${path5}.claude-usage-backup`;
-    if (read.existed && !(0, import_node_fs5.existsSync)(backup)) (0, import_node_fs5.writeFileSync)(backup, read.text);
+    const mode = read.existed ? (0, import_node_fs5.statSync)(path5).mode & 511 : 384;
+    if (read.existed) keepBackup(`${path5}.claude-usage-backup`, read.text);
     (0, import_node_fs5.mkdirSync)((0, import_node_path7.dirname)(path5), { recursive: true });
     const tmp = `${path5}.claude-usage-tmp`;
-    (0, import_node_fs5.writeFileSync)(tmp, JSON.stringify(next, null, 2) + "\n");
+    (0, import_node_fs5.writeFileSync)(tmp, JSON.stringify(next, null, 2) + "\n", { mode });
+    (0, import_node_fs5.chmodSync)(tmp, mode);
+    if (read.existed && (0, import_node_fs5.readFileSync)(path5, "utf8") !== read.text) {
+      (0, import_node_fs5.rmSync)(tmp, { force: true });
+      return { ok: false, error: `${(0, import_node_path7.basename)(path5)} changed while it was being updated; try again` };
+    }
     (0, import_node_fs5.renameSync)(tmp, path5);
     return { ok: true };
   } catch (e) {
@@ -18980,15 +19013,22 @@ function wrapText(text, avail, size, maxLines, spacing = 0) {
   const lines = [];
   let cur = "";
   for (const raw of text.trim().split(/\s+/)) {
+    if (lines.length > maxLines) break;
     let word = raw;
     if (cur && width(`${cur} ${word}`) <= avail) {
       cur = `${cur} ${word}`;
       continue;
     }
     if (cur) lines.push(cur);
-    while (word.length > 1 && width(word) > avail) {
-      let cut = word.length - 1;
-      while (cut > 1 && width(word.slice(0, cut)) > avail) cut--;
+    while (word.length > 1 && lines.length <= maxLines && width(word) > avail) {
+      let used = 0;
+      let cut = 0;
+      for (const ch of word) {
+        const w = width(ch);
+        if (cut > 0 && used + w > avail) break;
+        used += w;
+        cut += ch.length;
+      }
       lines.push(word.slice(0, cut));
       word = word.slice(cut);
     }
@@ -19250,13 +19290,22 @@ var KINDS = ["permission", "question", "done"];
 var alerts = EMPTY_ALERTS;
 var listener = null;
 var listenState = "off";
-var globals = {};
+var globals = null;
 var latest = /* @__PURE__ */ new Map();
 var sessionNames = /* @__PURE__ */ new Map();
 var painted = /* @__PURE__ */ new Map();
 var previews = /* @__PURE__ */ new Map();
 var soundFiles = /* @__PURE__ */ new Map();
-var profileDirs = () => discoverProfiles().map((p) => p.configDir);
+var customFolders = () => [...latest.values()].map((s) => (s.profilePath || "").trim()).filter(Boolean);
+var profileDirs = () => discoverProfiles(customFolders()).map((p) => p.configDir);
+var publishStatus = () => dist_default.ui.sendToPropertyInspector({ event: "ccStatus", text: alertStatus() });
+function showSurface(act) {
+  forgetVisible(act.id);
+  visible.add(act);
+}
+function forgetVisible(id) {
+  for (const known of visible) if (known.id === id) visible.delete(known);
+}
 var settingsFiles = () => profileDirs().map((dir) => (0, import_node_path8.join)(dir, "settings.json"));
 var connectedFiles = () => settingsFiles().filter((file2) => {
   const read = readSettings(file2);
@@ -19294,7 +19343,7 @@ function startListener() {
     });
     req.on("end", () => {
       res.writeHead(200, { "content-type": "application/json" }).end("{}");
-      if (size > MAX_HOOK_BODY) return;
+      if (size > MAX_HOOK_BODY || listener !== server) return;
       try {
         onHookEvent(JSON.parse(Buffer.concat(chunks).toString("utf8")), String(req.headers["x-claude-entrypoint"] ?? ""));
       } catch {
@@ -19302,13 +19351,17 @@ function startListener() {
     });
   });
   server.on("error", () => {
-    if (listener === server) listener = null;
+    if (listener !== server) return;
+    listener = null;
     listenState = "busy";
     repaintAlerts(true);
+    publishStatus();
   });
   server.listen(ALERT_PORT, "127.0.0.1", () => {
+    if (listener !== server) return;
     listenState = "on";
     repaintAlerts(true);
+    publishStatus();
   });
   listener = server;
 }
@@ -19317,7 +19370,7 @@ function onHookEvent(ev, entrypoint) {
   if (typeof session !== "string" || entrypoint.startsWith("sdk-")) return;
   let known = sessionNames.get(session);
   if (RAISING_EVENTS.has(String(ev.hook_event_name)) && !known?.titled) {
-    known = sessionName(ev.transcript_path, ev.cwd, profileDirs().map((dir) => (0, import_node_path8.join)(dir, "projects")));
+    known = sessionName(ev.transcript_path, ev.cwd, profileDirs().map((dir) => (0, import_node_path8.join)(dir, "projects")), session);
     sessionNames.set(session, known);
   }
   if (ev.hook_event_name === "SessionEnd") sessionNames.delete(session);
@@ -19342,8 +19395,10 @@ function builtInSound(name) {
   }
 }
 function playKindSound(kind, picked) {
-  const choice = soundChoice(picked == null ? globals : { [SOUND_SETTING[kind].choice]: picked }, kind);
-  const file2 = choice === "custom" ? String(globals[SOUND_SETTING[kind].file] ?? "").trim() : choice === "none" ? "" : builtInSound(choice);
+  if (picked == null && globals === null) return;
+  const saved = globals ?? {};
+  const choice = soundChoice(picked == null ? saved : { [SOUND_SETTING[kind].choice]: picked }, kind);
+  const file2 = choice === "custom" ? String(saved[SOUND_SETTING[kind].file] ?? "").trim() : choice === "none" ? "" : builtInSound(choice);
   if (!file2) return;
   try {
     const child = process.platform === "win32" ? (0, import_node_child_process2.spawn)(
@@ -19471,14 +19526,14 @@ function sendPreviewFrames(act, s) {
       )
     ])
   );
-  dist_default.ui.sendToPropertyInspector({ event: "ccPreviewFrames", surface: surf.surface, frames });
+  dist_default.ui.sendToPropertyInspector({ event: "ccPreviewFrames", context: act.id, surface: surf.surface, frames });
 }
 function forgetAlertSurface(id) {
   latest.delete(id);
   endPreview(id);
   const state = painted.get(id);
   if (state?.timer) clearTimeout(state.timer);
-  if (state) state.timer = void 0;
+  painted.delete(id);
 }
 function dismissOnPress(act, s) {
   const surf = surfaceOf(act);
@@ -19489,9 +19544,9 @@ function dismissOnPress(act, s) {
     });
     return true;
   }
-  const kinds = kindsForSurface(surf.role, s);
-  if (!alertView(alerts, kinds, Date.now()).alert) return false;
-  alerts = dismissAlert(alerts, kinds, Date.now());
+  const shown = painted.get(act.id)?.shownId;
+  if (!shown) return false;
+  alerts = dismissById(alerts, shown);
   repaintAlerts();
   return true;
 }
@@ -19528,11 +19583,15 @@ function answerAlertPanel(ev) {
   dist_default.ui.sendToPropertyInspector({ event: "ccStatus", text: errors.join(" \xB7 ") || alertStatus() });
 }
 async function draw(act, s) {
-  if (paintAlert(act, s)) return;
+  if (paintAlert(act, latest.get(act.id) ?? s)) return;
   if (act.manifestId === ALERT_ACTION) {
     await act.setImage(toDataUri(alertIdleFrame(listenState === "on", badgeImage(s.badgeImage))));
     return;
   }
+  await drawUsage(act, s);
+  if (painted.has(act.id)) paintAlert(act, latest.get(act.id) ?? s);
+}
+async function drawUsage(act, s) {
   if (act.isNeoInfobar?.()) return drawInfobar(act, s);
   if (typeof act.setFeedback === "function") return drawDial(act, s);
   const metric = s.metric || "session";
@@ -19831,6 +19890,7 @@ async function refreshAll(force) {
     try {
       const s = await act.getSettings();
       pending.push([act, s]);
+      if (act.manifestId === ALERT_ACTION) continue;
       const p = profileFor(s);
       const key = p?.configDir ?? "";
       const ua = (s.userAgent || "").trim();
@@ -19886,13 +19946,13 @@ var _UsageMeter_decorators, _init, _a;
 _UsageMeter_decorators = [action({ UUID: "com.saeedkolivand.claude-usage.meter" })];
 var UsageMeter = class extends (_a = SingletonAction) {
   async onWillAppear(ev) {
-    visible.add(ev.action);
+    showSurface(ev.action);
     latest.set(ev.action.id, ev.payload.settings);
     syncCarousel(ev.action, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onWillDisappear(ev) {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
     forgetAlertSurface(ev.action.id);
     const st = carousel.get(ev.action.id);
     if (st?.timer) clearTimeout(st.timer);
@@ -19930,11 +19990,11 @@ var _UsageDial_decorators, _init2, _a2;
 _UsageDial_decorators = [action({ UUID: "com.saeedkolivand.claude-usage.dial" })];
 var UsageDial = class extends (_a2 = SingletonAction) {
   async onWillAppear(ev) {
-    visible.add(ev.action);
+    showSurface(ev.action);
     await draw(ev.action, ev.payload.settings);
   }
   onWillDisappear(ev) {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
   }
   async onDidReceiveSettings(ev) {
     await draw(ev.action, ev.payload.settings);
@@ -19975,12 +20035,12 @@ var _ClaudeCodeAlert_decorators, _init4, _a4;
 _ClaudeCodeAlert_decorators = [action({ UUID: ALERT_ACTION })];
 var ClaudeCodeAlert = class extends (_a4 = SingletonAction) {
   async onWillAppear(ev) {
-    visible.add(ev.action);
+    showSurface(ev.action);
     latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
   onWillDisappear(ev) {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
     forgetAlertSurface(ev.action.id);
   }
   async onDidReceiveSettings(ev) {
@@ -20016,6 +20076,8 @@ setTimeout(() => {
   });
 }, 1500);
 setInterval(() => {
+  alerts = pruneAlerts(alerts, Date.now());
+  repaintAlerts();
   syncListener();
   refreshAll(false).catch(() => {
   });

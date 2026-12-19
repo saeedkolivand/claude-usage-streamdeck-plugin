@@ -51,9 +51,11 @@ permission, asks you a question or finishes its turn, the Neo infobar, the
 usage keys you pick and the **Claude Code Alert** key flash with an animated
 entrance (yellow for permission, orange for a question, green when done), name
 the session and play a sound. Permission requests and questions stay up until
-you answer in Claude Code; a finished turn shows for 6 seconds. With several
-sessions at once, a badge counts the alerts waiting and they come one at a
-time, oldest first. Press a key to dismiss the alert on it. Click **Connect to
+you answer in Claude Code (or for two hours at most); a finished turn shows for
+6 seconds. With several sessions at once, a badge counts the alerts waiting and
+they come one at a time, oldest first; a finished turn plays over them for its
+6 seconds, then the oldest waiting alert comes back. Press a key to dismiss the
+alert on it. Click **Connect to
 Claude Code** in any of these keys' settings once: it adds the plugin's hooks
 to Claude Code. See [Configuration](CONFIGURATION.md#claude-code-alerts).
 

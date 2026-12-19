@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { basename, dirname, resolve, sep } from "node:path";
+import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { basename, dirname, sep } from "node:path";
 import { esc, svgBadge, textWidthEm } from "./usage-core";
 
 export type AlertKind = "permission" | "question" | "done";
@@ -60,6 +60,7 @@ export function applyHookEvent(
   if (typeof session !== "string" || !session || opts.entrypoint?.startsWith("sdk-")) return state;
   const tool = typeof ev.tool_name === "string" ? ev.tool_name : undefined;
   const { now, name } = opts;
+  state = pruneAlerts(state, now);
   switch (ev.hook_event_name) {
     case "PermissionRequest":
       return raise(state, session, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
@@ -92,6 +93,18 @@ export function alertView(state: AlertState, kinds: AlertKinds, now: number): { 
   const pending = state.pending.filter((a) => kinds[a.kind] && now - a.at < PENDING_MAX_MS);
   const done = state.done && kinds.done && now - state.done.at < DONE_MS ? state.done : null;
   return { alert: done ?? pending[0] ?? null, count: pending.length };
+}
+
+export function pruneAlerts(state: AlertState, now: number): AlertState {
+  const pending = state.pending.filter((a) => now - a.at < PENDING_MAX_MS);
+  const done = state.done && now - state.done.at < DONE_MS ? state.done : null;
+  return pending.length === state.pending.length && done === state.done ? state : { pending, done };
+}
+
+export function dismissById(state: AlertState, id: string): AlertState {
+  if (state.done?.id === id) return { ...state, done: null };
+  const pending = state.pending.filter((a) => a.id !== id);
+  return pending.length === state.pending.length ? state : { ...state, pending };
 }
 
 export function dismissAlert(state: AlertState, kinds: AlertKinds, now: number): AlertState {
@@ -237,17 +250,34 @@ const FALLBACK_NAME = "Claude Code";
 
 const folded = (path: string) => (process.platform === "win32" ? path.toLowerCase() : path);
 
-function isTranscript(path: unknown, roots: string[]): path is string {
-  if (typeof path !== "string" || !path.endsWith(".jsonl") || path.startsWith("\\\\") || path.startsWith("//")) return false;
-  const full = folded(resolve(path));
-  return roots.some((root) => full.startsWith(folded(resolve(root)) + sep));
+function isTranscript(path: unknown, roots: string[], session: unknown): path is string {
+  if (typeof path !== "string" || typeof session !== "string" || !session) return false;
+  if (basename(path) !== `${session}.jsonl` || path.startsWith("\\\\") || path.startsWith("//")) return false;
+  try {
+    const real = realpathSync(path);
+    if (!statSync(real).isFile()) return false;
+    return roots.some((root) => {
+      try {
+        return folded(real).startsWith(folded(realpathSync(root)) + sep);
+      } catch {
+        return false;
+      }
+    });
+  } catch {
+    return false;
+  }
 }
 
-export function sessionName(transcriptPath: unknown, cwd: unknown, roots: string[]): { name: string; titled: boolean } {
+export function sessionName(
+  transcriptPath: unknown,
+  cwd: unknown,
+  roots: string[],
+  session: unknown,
+): { name: string; titled: boolean } {
   let custom: string | undefined;
   let ai: string | undefined;
   try {
-    const lines = isTranscript(transcriptPath, roots) ? readFileSync(transcriptPath, "utf8").split("\n") : [];
+    const lines = isTranscript(transcriptPath, roots, session) ? readFileSync(transcriptPath, "utf8").split("\n") : [];
     for (let i = lines.length - 1; i >= 0 && !custom; i--) {
       if (!lines[i].includes('-title"')) continue;
       try {
@@ -361,17 +391,33 @@ export function readSettings(
   }
 }
 
+function keepBackup(backup: string, text: string): void {
+  try {
+    JSON.parse(readFileSync(backup, "utf8"));
+    return;
+  } catch {}
+  const tmp = `${backup}.tmp`;
+  writeFileSync(tmp, text, { mode: 0o600 });
+  chmodSync(tmp, 0o600);
+  renameSync(tmp, backup);
+}
+
 export function setAlertHooks(path: string, on: boolean): { ok: boolean; error?: string } {
   const read = readSettings(path);
   if (!read.ok) return { ok: false, error: read.error };
   const next = on ? withAlertHooks(read.settings) : withoutAlertHooks(read.settings);
   if (next === read.settings) return { ok: true };
   try {
-    const backup = `${path}.claude-usage-backup`;
-    if (read.existed && !existsSync(backup)) writeFileSync(backup, read.text);
+    const mode = read.existed ? statSync(path).mode & 0o777 : 0o600;
+    if (read.existed) keepBackup(`${path}.claude-usage-backup`, read.text);
     mkdirSync(dirname(path), { recursive: true });
     const tmp = `${path}.claude-usage-tmp`;
-    writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n");
+    writeFileSync(tmp, JSON.stringify(next, null, 2) + "\n", { mode });
+    chmodSync(tmp, mode);
+    if (read.existed && readFileSync(path, "utf8") !== read.text) {
+      rmSync(tmp, { force: true });
+      return { ok: false, error: `${basename(path)} changed while it was being updated; try again` };
+    }
     renameSync(tmp, path);
     return { ok: true };
   } catch (e: any) {
@@ -420,15 +466,22 @@ export function wrapText(text: string, avail: number, size: number, maxLines: nu
   const lines: string[] = [];
   let cur = "";
   for (const raw of text.trim().split(/\s+/)) {
+    if (lines.length > maxLines) break;
     let word = raw;
     if (cur && width(`${cur} ${word}`) <= avail) {
       cur = `${cur} ${word}`;
       continue;
     }
     if (cur) lines.push(cur);
-    while (word.length > 1 && width(word) > avail) {
-      let cut = word.length - 1;
-      while (cut > 1 && width(word.slice(0, cut)) > avail) cut--;
+    while (word.length > 1 && lines.length <= maxLines && width(word) > avail) {
+      let used = 0;
+      let cut = 0;
+      for (const ch of word) {
+        const w = width(ch);
+        if (cut > 0 && used + w > avail) break;
+        used += w;
+        cut += ch.length;
+      }
       lines.push(word.slice(0, cut));
       word = word.slice(cut);
     }

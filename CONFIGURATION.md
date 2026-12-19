@@ -32,7 +32,7 @@ a collapsible **Claude Code notifications** section:
 | **Wrap** | Long session names wrap onto the next line (two lines on the infobar, more on a key). Off, they are cut with `…`. |
 | **Sound** (under each preview) | **Knock** for permission requests, **Chime** for questions and **Ping** for finished turns by default; also **Alarm**, **Bubble**, a custom `.wav` or **No sound**. Sounds play on this computer, once per alert, and are the same in every key's settings. |
 | **Status** | `Connected`, `Connected in N of M profiles`, `Not connected`, `No Claude Code profile found`, or `Port 47821 is in use by another program`. |
-| **Connect to Claude Code** | Adds the plugin's hooks to `settings.json` in every Claude Code profile found. The first change keeps a copy as `settings.json.claude-usage-backup`; a file that is not valid JSON is left alone and the status says so. |
+| **Connect to Claude Code** | Adds the plugin's hooks to `settings.json` in every Claude Code profile found, including any **Custom folder** a key points at. The first change keeps a private copy as `settings.json.claude-usage-backup`, and the file keeps its permissions; a file that is not valid JSON is left alone and the status says so. |
 | **Disconnect** | Removes only the plugin's own hook entries. |
 
 How alerts behave:
@@ -51,8 +51,9 @@ How alerts behave:
   **Splash image** field swaps the gauge for any image you pick (PNG, JPG, GIF,
   WebP or SVG, up to 256 KB), Claude Code's logo for instance.
 - An alert covers the usage face while it shows; the carousel keeps going
-  underneath. Pressing a key that shows an alert dismisses it everywhere.
-- Runs nobody watches (`claude -p`, Agent SDK scripts) never alert.
+  underneath. Pressing a key dismisses the alert that key shows, everywhere.
+- Runs nobody watches (`claude -p`, Agent SDK scripts) never alert, on Claude
+  Code versions that report how a run was started (checked on 2.1.348).
 - A waiting alert left for two hours is dropped.
 
 The hooks are `http` entries posting to `http://127.0.0.1:47821/claude-code-alerts`:

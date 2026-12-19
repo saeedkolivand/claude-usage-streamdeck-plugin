@@ -34,7 +34,11 @@ fetch your own usage — nothing is sent anywhere else.
   tool input (to tell parallel calls apart); it reads the session's title from that
   session's transcript under Claude Code's own `projects` folder. Prompt text and tool
   input are discarded and never written to disk or sent anywhere. Built-in alert
-  sounds are written once to `~/.claude-usage/sounds/` and played locally.
+  sounds are written once to `~/.claude-usage/sounds/` and played locally. The
+  backup copy is readable by your account only, and `settings.json` keeps its own
+  permissions. Claude Code sends these events to whatever program listens on that
+  port of your computer; while the Stream Deck app is closed, another local
+  program could take the port and receive them. **Disconnect** stops the events.
 
 ## What the plugin transmits
 

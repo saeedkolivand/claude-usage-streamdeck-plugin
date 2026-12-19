@@ -67,12 +67,13 @@ import {
   alertIdleFrame,
   alertView,
   applyHookEvent,
-  dismissAlert,
+  dismissById,
   entranceOf,
   hasAlertHooks,
   kindsForSurface,
   newAlerts,
   paintStep,
+  pruneAlerts,
   readSettings,
   sessionName,
   setAlertHooks,
@@ -287,14 +288,25 @@ const KINDS: AlertKind[] = ["permission", "question", "done"];
 let alerts: AlertState = EMPTY_ALERTS;
 let listener: Server | null = null;
 let listenState: "off" | "on" | "busy" = "off";
-let globals: Record<string, unknown> = {};
+let globals: Record<string, unknown> | null = null;
 const latest = new Map<string, Settings>();
 const sessionNames = new Map<string, { name: string; titled: boolean }>();
 const painted = new Map<string, { shownId?: string; count: number; timer?: ReturnType<typeof setTimeout> }>();
 const previews = new Map<string, { alert: Alert; timer: ReturnType<typeof setTimeout> }>();
 const soundFiles = new Map<SoundName, string>();
 
-const profileDirs = () => discoverProfiles().map((p) => p.configDir);
+const customFolders = () => [...latest.values()].map((s) => (s.profilePath || "").trim()).filter(Boolean);
+const profileDirs = () => discoverProfiles(customFolders()).map((p) => p.configDir);
+const publishStatus = () => streamDeck.ui.sendToPropertyInspector({ event: "ccStatus", text: alertStatus() });
+
+function showSurface(act: any): void {
+  forgetVisible(act.id);
+  visible.add(act);
+}
+
+function forgetVisible(id: string): void {
+  for (const known of visible) if (known.id === id) visible.delete(known);
+}
 const settingsFiles = () => profileDirs().map((dir) => join(dir, "settings.json"));
 const connectedFiles = () =>
   settingsFiles().filter((file) => {
@@ -334,20 +346,24 @@ function startListener(): void {
     req.on("error", () => {});
     req.on("end", () => {
       res.writeHead(200, { "content-type": "application/json" }).end("{}");
-      if (size > MAX_HOOK_BODY) return;
+      if (size > MAX_HOOK_BODY || listener !== server) return;
       try {
         onHookEvent(JSON.parse(Buffer.concat(chunks).toString("utf8")), String(req.headers["x-claude-entrypoint"] ?? ""));
       } catch {}
     });
   });
   server.on("error", () => {
-    if (listener === server) listener = null;
+    if (listener !== server) return;
+    listener = null;
     listenState = "busy";
     repaintAlerts(true);
+    publishStatus();
   });
   server.listen(ALERT_PORT, "127.0.0.1", () => {
+    if (listener !== server) return;
     listenState = "on";
     repaintAlerts(true);
+    publishStatus();
   });
   listener = server;
 }
@@ -357,7 +373,7 @@ function onHookEvent(ev: HookEvent, entrypoint: string): void {
   if (typeof session !== "string" || entrypoint.startsWith("sdk-")) return;
   let known = sessionNames.get(session);
   if (RAISING_EVENTS.has(String(ev.hook_event_name)) && !known?.titled) {
-    known = sessionName(ev.transcript_path, ev.cwd, profileDirs().map((dir) => join(dir, "projects")));
+    known = sessionName(ev.transcript_path, ev.cwd, profileDirs().map((dir) => join(dir, "projects")), session);
     sessionNames.set(session, known);
   }
   if (ev.hook_event_name === "SessionEnd") sessionNames.delete(session);
@@ -384,10 +400,12 @@ function builtInSound(name: SoundName): string {
 }
 
 function playKindSound(kind: AlertKind, picked?: unknown): void {
-  const choice = soundChoice(picked == null ? globals : { [SOUND_SETTING[kind].choice]: picked }, kind);
+  if (picked == null && globals === null) return;
+  const saved = globals ?? {};
+  const choice = soundChoice(picked == null ? saved : { [SOUND_SETTING[kind].choice]: picked }, kind);
   const file =
     choice === "custom"
-      ? String(globals[SOUND_SETTING[kind].file] ?? "").trim()
+      ? String(saved[SOUND_SETTING[kind].file] ?? "").trim()
       : choice === "none"
         ? ""
         : builtInSound(choice);
@@ -528,7 +546,7 @@ function sendPreviewFrames(act: any, s: Settings): void {
       ),
     ]),
   );
-  streamDeck.ui.sendToPropertyInspector({ event: "ccPreviewFrames", surface: surf.surface, frames });
+  streamDeck.ui.sendToPropertyInspector({ event: "ccPreviewFrames", context: act.id, surface: surf.surface, frames });
 }
 
 function forgetAlertSurface(id: string): void {
@@ -536,7 +554,7 @@ function forgetAlertSurface(id: string): void {
   endPreview(id);
   const state = painted.get(id);
   if (state?.timer) clearTimeout(state.timer);
-  if (state) state.timer = undefined;
+  painted.delete(id);
 }
 
 function dismissOnPress(act: any, s: Settings): boolean {
@@ -547,9 +565,9 @@ function dismissOnPress(act: any, s: Settings): boolean {
     draw(act, s).catch(() => {});
     return true;
   }
-  const kinds = kindsForSurface(surf.role, s);
-  if (!alertView(alerts, kinds, Date.now()).alert) return false;
-  alerts = dismissAlert(alerts, kinds, Date.now());
+  const shown = painted.get(act.id)?.shownId;
+  if (!shown) return false;
+  alerts = dismissById(alerts, shown);
   repaintAlerts();
   return true;
 }
@@ -589,11 +607,16 @@ function answerAlertPanel(ev: any): void {
 }
 
 async function draw(act: any, s: Settings): Promise<void> {
-  if (paintAlert(act, s)) return;
+  if (paintAlert(act, latest.get(act.id) ?? s)) return;
   if (act.manifestId === ALERT_ACTION) {
     await act.setImage(toDataUri(alertIdleFrame(listenState === "on", badgeImage(s.badgeImage))));
     return;
   }
+  await drawUsage(act, s);
+  if (painted.has(act.id)) paintAlert(act, latest.get(act.id) ?? s);
+}
+
+async function drawUsage(act: any, s: Settings): Promise<void> {
   // The Neo infobar has setFeedback too, so it has to be told apart first.
   if (act.isNeoInfobar?.()) return drawInfobar(act, s);
   // Encoders (Stream Deck + dials) render to the touch strip, not a key face.
@@ -939,6 +962,7 @@ async function refreshAll(force: boolean): Promise<void> {
     try {
       const s = (await act.getSettings()) as Settings;
       pending.push([act, s]);
+      if (act.manifestId === ALERT_ACTION) continue;
       const p = profileFor(s);
       const key = p?.configDir ?? "";
       // Poll with the profile's custom User-Agent (first key that sets one
@@ -1009,14 +1033,14 @@ function sendProfiles(ev: any): void {
 @action({ UUID: "com.saeedkolivand.claude-usage.meter" })
 class UsageMeter extends SingletonAction<Settings> {
   override async onWillAppear(ev: WillAppearEvent<Settings>): Promise<void> {
-    visible.add(ev.action);
+    showSurface(ev.action);
     latest.set(ev.action.id, ev.payload.settings);
     syncCarousel(ev.action, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
 
   override onWillDisappear(ev: WillDisappearEvent<Settings>): void {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
     forgetAlertSurface(ev.action.id);
     const st = carousel.get(ev.action.id);
     if (st?.timer) clearTimeout(st.timer);
@@ -1059,12 +1083,12 @@ const DIAL_METRICS = ["session", "weekly", "model_weekly", "burn", "tokens_today
 @action({ UUID: "com.saeedkolivand.claude-usage.dial" })
 class UsageDial extends SingletonAction<Settings> {
   override async onWillAppear(ev: WillAppearEvent<Settings>): Promise<void> {
-    visible.add(ev.action);
+    showSurface(ev.action);
     await draw(ev.action, ev.payload.settings);
   }
 
   override onWillDisappear(ev: WillDisappearEvent<Settings>): void {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
   }
 
   override async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): Promise<void> {
@@ -1107,13 +1131,13 @@ class UsageInfobar extends UsageMeter {
 @action({ UUID: ALERT_ACTION })
 class ClaudeCodeAlert extends SingletonAction<Settings> {
   override async onWillAppear(ev: WillAppearEvent<Settings>): Promise<void> {
-    visible.add(ev.action);
+    showSurface(ev.action);
     latest.set(ev.action.id, ev.payload.settings);
     await draw(ev.action, ev.payload.settings);
   }
 
   override onWillDisappear(ev: WillDisappearEvent<Settings>): void {
-    visible.delete(ev.action);
+    forgetVisible(ev.action.id);
     forgetAlertSurface(ev.action.id);
   }
 
@@ -1154,6 +1178,8 @@ setTimeout(() => {
   refreshAll(false).catch(() => {});
 }, 1500);
 setInterval(() => {
+  alerts = pruneAlerts(alerts, Date.now());
+  repaintAlerts();
   syncListener();
   refreshAll(false).catch(() => {});
 }, 60_000);

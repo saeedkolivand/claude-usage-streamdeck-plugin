@@ -92,7 +92,8 @@ The listener:
   `tool_input` and the time. The rest of the payload (prompt text, tool input) is dropped and never
   written to disk or to the log;
 - reads the session's name once per session from `transcript_path`, only when it
-  is a `.jsonl` file under a discovered profile's `projects` folder: the last
+  is the session's own file (`<session_id>.jsonl`) and its real path, links
+  resolved, is a regular file under a profile's `projects` folder: the last
   `custom-title` line, else the last `ai-title` line, else the `cwd` folder. A
   session that gets its title later is read again on its next event;
 - runs only while at least one discovered profile has the plugin's hook entries,
@@ -118,8 +119,11 @@ The listener:
 about 6 s later, and `idle_prompt` duplicates `Stop` a minute later.
 
 A session holds at most one pending alert; a newer one replaces it and keeps its
-place in the queue. A pending alert older than two
-hours is dropped, since a killed terminal never sends `SessionEnd`.
+place in the queue. A pending alert older than two hours is dropped, since a
+killed terminal never sends `SessionEnd`: expired records are pruned before each
+event and on the 60-second tick, so a request that comes back after expiring is
+a new alert, with its sound, at the end of the queue. Session titles are laid
+out in time linear in their length and stop at the visible line budget.
 
 ## The queue
 
@@ -135,8 +139,8 @@ hours is dropped, since a killed terminal never sends `SessionEnd`.
   and an unticked kind never shows on it.
 - Every surface shows every session's alerts, whatever Claude account its
   Profile setting reads.
-- Pressing a key that shows an alert dismisses that alert everywhere; the next
-  one enters. The infobar takes no input: its alerts clear from Claude Code's
+- Pressing a key dismisses the alert that key last painted, everywhere, and not
+  whatever the queue would show next; the next one enters. The infobar takes no input: its alerts clear from Claude Code's
   events or the two-hour limit.
 
 ## Surfaces
@@ -207,12 +211,15 @@ Every alert surface's panel has a **Claude Code alerts** section with a status
 line and two buttons.
 
 - **Connect** adds the hook entries to `settings.json` in every Claude Code
-  profile the plugin discovers (the same discovery as the Profile dropdown).
+  profile the plugin discovers, plus the **Custom folder** of any key on screen.
   It reads the file, refuses to touch it if it is not valid JSON, removes any
   entry whose `url` is the plugin's own, appends the entries above and writes
-  through a temporary file and a rename. Before its first change to a file it
-  copies it to `settings.json.claude-usage-backup`. A missing file is created
-  with just the hooks.
+  through a temporary file, with the original's permissions, and a rename; if
+  the file changed since it was read, it gives up and asks for another try.
+  Before its first change it keeps a private (`0600`) copy as
+  `settings.json.claude-usage-backup`, written to a temporary name first, so a
+  half-written copy is never taken for a complete one. A missing file is created
+  private, with just the hooks.
 - **Disconnect** removes only the entries whose `url` is the plugin's own. When
   no profile has the hooks any more, the listener stops and the queue empties.
 - **Status** reads "Connected" when every event above has the plugin's entry in

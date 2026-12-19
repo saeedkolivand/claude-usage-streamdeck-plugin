@@ -1,8 +1,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 
 import {
   ALERT_URL,
@@ -18,6 +18,7 @@ import {
   alertView,
   applyHookEvent,
   dismissAlert,
+  dismissById,
   entranceOf,
   SOUNDS,
   hasAlertHooks,
@@ -25,6 +26,7 @@ import {
   kindsForSurface,
   newAlerts,
   paintStep,
+  pruneAlerts,
   synthSound,
   readSettings,
   sessionName,
@@ -183,23 +185,23 @@ describe("session name", () => {
       { type: "custom-title", customTitle: "Mine" },
       { type: "ai-title", aiTitle: "Newer" },
     ]);
-    assert.deepEqual(sessionName(file, join(dir, "proj"), [dir]), { name: "Mine", titled: true });
+    assert.deepEqual(sessionName(file, join(dir, "proj"), [dir], basename(file, ".jsonl")), { name: "Mine", titled: true });
   });
 
   test("the last AI title wins", () => {
     const file = transcript([{ type: "ai-title", aiTitle: "Old" }, { type: "user" }, { type: "ai-title", aiTitle: "Newer" }]);
-    assert.deepEqual(sessionName(file, join(dir, "proj"), [dir]), { name: "Newer", titled: true });
+    assert.deepEqual(sessionName(file, join(dir, "proj"), [dir], basename(file, ".jsonl")), { name: "Newer", titled: true });
   });
 
   test("no title falls back to the folder", () => {
     const file = transcript([{ type: "user" }]);
-    assert.deepEqual(sessionName(file, join(dir, "my-proj"), [dir]), { name: "my-proj", titled: false });
-    assert.deepEqual(sessionName(file, "C:\\work\\repo\\", [dir]), { name: "repo", titled: false });
+    assert.deepEqual(sessionName(file, join(dir, "my-proj"), [dir], basename(file, ".jsonl")), { name: "my-proj", titled: false });
+    assert.deepEqual(sessionName(file, "C:\\work\\repo\\", [dir], basename(file, ".jsonl")), { name: "repo", titled: false });
   });
 
   test("missing transcript and no folder fall back to Claude Code", () => {
-    assert.deepEqual(sessionName(join(dir, "nope.jsonl"), undefined, [dir]), { name: "Claude Code", titled: false });
-    assert.deepEqual(sessionName(undefined, undefined, [dir]), { name: "Claude Code", titled: false });
+    assert.deepEqual(sessionName(join(dir, "nope.jsonl"), undefined, [dir], "nope"), { name: "Claude Code", titled: false });
+    assert.deepEqual(sessionName(undefined, undefined, [dir], "x"), { name: "Claude Code", titled: false });
   });
 });
 
@@ -530,10 +532,10 @@ describe("review fixes", () => {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, JSON.stringify({ type: "ai-title", aiTitle: "Titled" }) + "\n");
     }
-    assert.equal(sessionName(inside, "C:\\repo", [projects]).name, "Titled");
-    assert.equal(sessionName(outside, "C:\\repo", [projects]).name, "repo");
-    assert.equal(sessionName("\\\\evil@80\\x.jsonl", "C:\\repo", [projects]).name, "repo");
-    assert.equal(sessionName(3 as unknown as string, 7 as unknown as string, [projects]).name, "Claude Code");
+    assert.equal(sessionName(inside, "C:\\repo", [projects], "s").name, "Titled");
+    assert.equal(sessionName(outside, "C:\\repo", [projects], "elsewhere").name, "repo");
+    assert.equal(sessionName("\\\\evil@80\\x.jsonl", "C:\\repo", [projects], "x").name, "repo");
+    assert.equal(sessionName(3 as unknown as string, 7 as unknown as string, [projects], "x").name, "Claude Code");
   });
 });
 
@@ -546,5 +548,98 @@ describe("sound choice", () => {
     assert.equal(soundChoice({ ccSoundQuestion: "alarm" }, "question"), "alarm");
     assert.equal(soundChoice({ ccSoundPermission: "custom" }, "permission"), "custom");
     assert.equal(soundChoice({ ccSoundQuestion: "rm -rf /" }, "question"), "chime");
+  });
+});
+
+describe("pull request review fixes", () => {
+  test("an expired request that comes back is new: fresh id, end of the queue", () => {
+    let s = on(EMPTY_ALERTS, "PermissionRequest", "a", 0, { tool_name: "Bash", tool_input: { command: "x" } });
+    const firstId = alertView(s, ALL, 0).alert?.id;
+    s = on(s, "PermissionRequest", "b", PENDING_MAX_MS - 10, { tool_name: "Bash", tool_input: { command: "y" } });
+    const before = s;
+    s = on(s, "PermissionRequest", "a", PENDING_MAX_MS + 1, { tool_name: "Bash", tool_input: { command: "x" } });
+    const view = alertView(s, ALL, PENDING_MAX_MS + 2);
+    assert.equal(view.alert?.session, "b");
+    assert.equal(view.count, 2);
+    assert.notEqual(s.pending.find((a) => a.session === "a")?.id, firstId);
+    assert.deepEqual(newAlerts(before, s).map((a) => a.session), ["a"]);
+  });
+
+  test("pruneAlerts drops expired records", () => {
+    let s = on(EMPTY_ALERTS, "PermissionRequest", "a", 0, { tool_name: "Bash" });
+    s = on(s, "Stop", "b", 0);
+    assert.deepEqual(pruneAlerts(s, PENDING_MAX_MS + 1), EMPTY_ALERTS);
+  });
+
+  test("dismissById removes exactly the alert a key showed", () => {
+    let s = on(EMPTY_ALERTS, "PermissionRequest", "a", 0, { tool_name: "Bash" });
+    s = on(s, "PermissionRequest", "b", 1, { tool_name: "Bash" });
+    const b = s.pending[1].id;
+    s = dismissById(s, b);
+    assert.deepEqual(s.pending.map((a) => a.session), ["a"]);
+    s = on(s, "Stop", "c", 2);
+    s = dismissById(s, s.done!.id);
+    assert.equal(s.done, null);
+    assert.equal(dismissById(s, "gone"), s);
+  });
+
+  test("a very long title without spaces lays out fast and ends in an ellipsis", () => {
+    const start = Date.now();
+    const lines = wrapText("x".repeat(4000), 130, 14, 2);
+    assert.ok(Date.now() - start < 300, `${Date.now() - start} ms`);
+    assert.equal(lines.length, 2);
+    assert.ok(lines[1].endsWith("…"));
+  });
+
+  test("only the session's own transcript is read", () => {
+    const root = mkdtempSync(join(tmpdir(), "cc-alerts-own-"));
+    const projects = join(root, "projects");
+    const other = join(projects, "p", "other-session.jsonl");
+    mkdirSync(dirname(other), { recursive: true });
+    writeFileSync(other, JSON.stringify({ type: "ai-title", aiTitle: "Someone else" }) + "\n");
+    assert.equal(sessionName(other, "C:\\repo", [projects], "my-session").name, "repo");
+    assert.equal(sessionName(other, "C:\\repo", [projects], "other-session").name, "Someone else");
+  });
+
+  test("a transcript linked from outside projects is not read", (t) => {
+    const root = mkdtempSync(join(tmpdir(), "cc-alerts-link-"));
+    const projects = join(root, "projects");
+    mkdirSync(join(projects, "p"), { recursive: true });
+    const secret = join(root, "secret.jsonl");
+    writeFileSync(secret, JSON.stringify({ type: "ai-title", aiTitle: "Outside" }) + "\n");
+    const link = join(projects, "p", "s.jsonl");
+    try {
+      symlinkSync(secret, link);
+    } catch {
+      t.skip("symlinks need extra rights here");
+      return;
+    }
+    assert.equal(sessionName(link, "C:\\repo", [projects], "s").name, "repo");
+  });
+
+  test("a truncated backup from an interrupted write is replaced", () => {
+    const dir = mkdtempSync(join(tmpdir(), "cc-alerts-backup-"));
+    const file = join(dir, "settings.json");
+    const original = JSON.stringify({ model: "opus" }, null, 2);
+    writeFileSync(file, original);
+    writeFileSync(file + ".claude-usage-backup", original.slice(0, 7));
+    assert.deepEqual(setAlertHooks(file, true), { ok: true });
+    assert.equal(readFileSync(file + ".claude-usage-backup", "utf8"), original);
+  });
+
+  test("settings.json keeps its permissions and the backup is private", (t) => {
+    if (process.platform === "win32") {
+      t.skip("POSIX permissions");
+      return;
+    }
+    const dir = mkdtempSync(join(tmpdir(), "cc-alerts-mode-"));
+    const file = join(dir, "settings.json");
+    writeFileSync(file, "{}");
+    chmodSync(file, 0o600);
+    assert.deepEqual(setAlertHooks(file, true), { ok: true });
+    assert.equal(statSync(file).mode & 0o777, 0o600);
+    assert.equal(statSync(file + ".claude-usage-backup").mode & 0o777, 0o600);
+    assert.deepEqual(setAlertHooks(file, false), { ok: true });
+    assert.equal(statSync(file).mode & 0o777, 0o600);
   });
 });
