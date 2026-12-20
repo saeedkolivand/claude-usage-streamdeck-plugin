@@ -81,12 +81,13 @@ A metric usually touches four places — keep them consistent:
 
 ## Testing
 
-There's no formal test runner, but `usage-core.ts` is written to be testable:
-`getLogStats(force, baseDir)` takes an optional `baseDir`, so you can point it at a
-temporary folder of synthetic `.jsonl` transcripts and assert the totals. A quick
-smoke test that builds the core to CJS and feeds it fixtures is the easiest way to
-verify parser/aggregation changes. Please sanity-check rendering changes against an
-actual key when you can.
+Unit tests live in `test/*.test.ts` and run on `node:test` with `npm test`, which
+bundles them with esbuild first. The `test` script lists every file twice (the
+esbuild input and the `node --test` run), so add a new test file to both lists.
+`getLogStats(force, configDir)` takes an optional Claude config folder, so a test
+can point it at a temporary one with synthetic `projects/**/*.jsonl` transcripts
+and assert the totals (see `test/logstats.test.ts`).
+Please sanity-check rendering changes against an actual key when you can.
 
 ## Style
 
