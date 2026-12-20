@@ -165,6 +165,16 @@ describe("alert queue", () => {
     assert.equal(alertView(s, ALL, 5).alert, null);
   });
 
+  test("the PermissionRequest that follows an AskUserQuestion keeps the question alert", () => {
+    const asked = on(EMPTY_ALERTS, "PreToolUse", "a", 0, { tool_name: "AskUserQuestion", tool_input: { questions: [1] } });
+    const s = on(asked, "PermissionRequest", "a", 6, { tool_name: "AskUserQuestion", tool_input: { questions: [1] } });
+    assert.equal(alertView(s, ALL, 7).alert?.kind, "question");
+    assert.equal(s.pending[0].id, asked.pending[0].id);
+    assert.deepEqual(newAlerts(asked, s), []);
+    const answered = on(s, "PostToolUse", "a", 8, { tool_name: "AskUserQuestion", tool_input: { questions: [1], answers: { x: "y" } } });
+    assert.equal(alertView(answered, ALL, 9).alert, null);
+  });
+
   test("Elicitation queues a question cleared by ElicitationResult", () => {
     let s = on(EMPTY_ALERTS, "Elicitation", "a", 0);
     assert.equal(alertView(s, ALL, 1).alert?.kind, "question");

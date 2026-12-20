@@ -67,6 +67,7 @@ export function applyHookEvent(
   state = pruneAlerts(state, now);
   switch (ev.hook_event_name) {
     case "PermissionRequest":
+      if (tool === ASK_TOOL) return raise(state, session, agent, "question", name, ASK_TOOL, undefined, now);
       return raise(state, session, agent, "permission", name, tool, tool && fingerprint(tool, ev.tool_input), now);
     case "PreToolUse":
       return tool === ASK_TOOL ? raise(state, session, agent, "question", name, ASK_TOOL, undefined, now) : state;
